@@ -114,7 +114,7 @@ export function estimateTakeoutSavings(estimatedCost, takeoutBaseline = 36) {
 
 function isSauceLike(item) {
   if (SAUCE_ITEMS.has(item)) return true;
-  return /(酱|醋|油|胡椒|咖喱|盐|糖|料酒|孜然|辣椒面|五香粉|花椒)/.test(item);
+  return /(酱|醋|油|胡椒|咖喱|盐|糖|料酒|孜然|辣椒面|五香粉|花椒|腐乳|蜂蜜)/.test(item);
 }
 
 function classifyLeftovers(allIngredients) {
@@ -126,9 +126,9 @@ function classifyLeftovers(allIngredients) {
     sauce: [],
   };
 
-  const carbKeywords = ['饭', '面', '粉', '吐司', '馒头', '年糕', '土豆', '红薯', '饺', '乌冬', '面包', '饼', '燕麦', '玉米'];
-  const proteinKeywords = ['蛋', '豆腐', '肉', '牛', '鸡', '猪', '鸭', '虾', '鱼', '培根', '肠', '蟹', '芝士', '千张', '奶', '豆浆'];
-  const cookedKeywords = ['剩的', '昨晚', '卤', '烤鸭', '烧鹅', '炸鸡', '熟', '排骨', '红烧', '叉烧'];
+  const carbKeywords = ['饭', '面', '粉', '吐司', '馒头', '年糕', '土豆', '红薯', '南瓜', '山药', '饺', '馄饨', '乌冬', '面包', '饼', '燕麦', '玉米', '魔芋'];
+  const proteinKeywords = ['蛋', '豆腐', '肉', '牛', '羊', '鸡', '猪', '鸭', '虾', '鱼', '培根', '肠', '蟹', '芝士', '千张', '腐竹', '奶', '豆浆', '丸', '金枪鱼'];
+  const cookedKeywords = ['剩的', '昨晚', '卤', '烤鸭', '烧鹅', '炸鸡', '熟', '排骨', '红烧', '叉烧', '腊肠', '罐头'];
 
   allIngredients.forEach((raw) => {
     const item = String(raw || '').trim();

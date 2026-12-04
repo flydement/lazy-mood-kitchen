@@ -7,11 +7,11 @@
   <title>一锅治愈所 · 不想洗锅情绪剩菜料理机 — Lazy Mood Kitchen</title>
   <meta
     name="description"
-    content="一锅治愈所 Lazy Mood Kitchen：严格尊重你的洗锅底线，按此刻胃口与冰箱残菜智能匹配 32 道低洗锅治愈食谱与边角料万能公式。配备 1 秒救命模式、全屏专注下厨模式（屏幕常亮 + 环形计时 + 食材速览 + 语音播报）、3 种下厨白噪音、黄金酱汁实验室与零裁切高清菜谱卡导出。"
+    content="一锅治愈所 Lazy Mood Kitchen：严格尊重你的洗锅底线，按此刻胃口与 94 种冰箱残菜智能匹配 72 道低洗锅治愈食谱与边角料万能公式。配备 1 秒救命模式、全屏专注下厨模式（屏幕常亮 + 环形计时 + 食材速览 + 语音播报）、3 种下厨白噪音、黄金酱汁实验室与零裁切高清菜谱卡导出。"
   />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="一锅治愈所 · Lazy Mood Kitchen" />
-  <meta property="og:description" content="少洗一口锅，多爱自己一点。32 道低洗锅治愈食谱 + 冰箱边角料万能公式 + 专注下厨模式。" />
+  <meta property="og:description" content="少洗一口锅，多爱自己一点。72 道低洗锅治愈食谱 + 94 种常见食材 + 冰箱边角料万能公式。" />
   <link
     rel="icon"
     type="image/svg+xml"
@@ -52,7 +52,7 @@
         <button class="nav-tab" data-view="catalog" type="button">
           <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg>
           <span>菜谱库</span>
-          <span id="navCatalogCount" class="nav-badge">32</span>
+          <span id="navCatalogCount" class="nav-badge">72</span>
         </button>
         <button class="nav-tab" data-view="sauces" type="button">
           <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v5.2L5.3 16.6A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.2-3.4L14 8.2V3"/><path d="M7.5 15h9"/></svg>
@@ -155,9 +155,11 @@
                 id="customIngInput"
                 class="text-input"
                 type="text"
-                placeholder="输入残菜或俗名，如：西红柿、泡面、半根西葫芦"
+                list="ingredientSuggestions"
+                placeholder="搜/输任意残菜，如：巴沙鱼、西红柿、泡面、贝贝南瓜"
                 maxlength="36"
               />
+              <datalist id="ingredientSuggestions"></datalist>
               <button class="btn btn-primary btn-sm" type="submit">添加</button>
             </form>
 

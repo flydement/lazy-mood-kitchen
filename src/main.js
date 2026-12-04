@@ -2077,7 +2077,15 @@ function bindEvents() {
   });
 }
 
+function populateIngredientDatalist() {
+  const dl = document.getElementById('ingredientSuggestions');
+  if (!dl) return;
+  const all = INGREDIENT_CATEGORIES.flatMap((c) => c.items);
+  dl.innerHTML = all.map((item) => `<option value="${escapeHtml(item)}"></option>`).join('');
+}
+
 function init() {
+  populateIngredientDatalist();
   applyTheme(store.theme);
   updateHeaderBadges();
   renderAmbientPopover();

@@ -4,6 +4,7 @@ import {
   INGREDIENT_CATEGORIES,
   INGREDIENT_SWAPS,
   RECIPES,
+  getRecipeAppliance,
 } from './data/catalog.js';
 import {
   QUICK_RESCUE_PRESETS,
@@ -12,23 +13,33 @@ import {
 } from './data/sauces.js';
 import {
   matchRecipes,
+  scoreSingleRecipe,
   generateLeftoverFormula,
   scaleIngredientLine,
+  resolveIngredientInput,
+  estimateTakeoutSavings,
 } from './engine/matcher.js';
 import {
+  AMBIENT_MODES,
   playKitchenChime,
-  toggleKitchenAmbient,
+  startKitchenAmbient,
+  stopKitchenAmbient,
+  setAmbientVolume,
+  getAmbientStatus,
   speakStepText,
   stopSpeech,
+  isSpeechActive,
 } from './audio/kitchenAudio.js';
 import {
   loadStore,
   saveStore,
   computeKitchenStats,
+  getUnlockedBadgeIds,
   exportKitchenBackup,
   parseKitchenBackup,
 } from './store/storage.js';
-import { renderRecipeCardPng } from './canvas/recipeCard.js';
+import { renderRecipeCardAsset } from './canvas/recipeCard.js';
+import { svgIcon } from './ui/icons.js';
 
 let store = loadStore();
 let activeView = 'studio';
@@ -36,30 +47,42 @@ let activeIngCat = INGREDIENT_CATEGORIES[0].id;
 let activeRescueId = null;
 let currentMatchBundle = null;
 let activeEntry = null;
-let activeServings = 1;
+let activeServings = store.servings || 1;
 let checkedSteps = new Set();
+let activeSwapIng = null;
+let cookedRecentlyId = null;
 
 // Catalog filters
 const catalogFilters = {
   keyword: '',
   level: 'all',
   mood: 'all',
+  onlyFav: false,
   sort: 'level',
 };
 
 // Sauce lab multiplier
 let sauceMultiplier = 1;
 
+// Diary UI state
+let diaryShowAll = false;
+let editingNoteLogId = null;
+
 // Poster state
 let posterTheme = store.theme || 'light';
+let lastPosterBlob = null;
 
-// Focus Cooking Mode & Timer state
+// Focus Cooking Mode & drift-proof Timer + Wake Lock state
 const cookState = {
   stepIndex: 0,
   totalSeconds: 300,
   remainingSeconds: 300,
+  endTimestamp: 0,
   running: false,
+  finished: false,
   intervalId: null,
+  ingDrawerOpen: false,
+  wakeLock: null,
 };
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 34;
@@ -76,10 +99,10 @@ function escapeHtml(str) {
     .replaceAll("'", '&#39;');
 }
 
-function showToast(msg) {
+function showToast(msg, { celebrate = false, duration = 2600 } = {}) {
   const wrap = document.getElementById('toastContainer');
   const el = document.createElement('div');
-  el.className = 'toast';
+  el.className = `toast ${celebrate ? 'is-celebrate' : ''}`;
   el.textContent = msg;
   wrap.appendChild(el);
   setTimeout(() => {
@@ -87,7 +110,7 @@ function showToast(msg) {
     el.style.transform = 'translateY(8px)';
     el.style.transition = '0.2s ease';
     setTimeout(() => el.remove(), 220);
-  }, 2500);
+  }, duration);
 }
 
 async function copyText(text, successMsg = '已复制到剪贴板') {
@@ -107,11 +130,20 @@ async function copyText(text, successMsg = '已复制到剪贴板') {
   }
 }
 
+function formatScaledNumber(n, mult = 1) {
+  const v = Math.round(n * mult * 10) / 10;
+  return Number.isInteger(v) ? String(v) : String(v);
+}
+
 function applyTheme(theme) {
   store.theme = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = store.theme;
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', store.theme === 'dark' ? '#0f1217' : '#e84a36');
+  }
   const btn = document.getElementById('themeToggleBtn');
-  btn.textContent = store.theme === 'dark' ? '☀️' : '🌙';
+  btn.innerHTML = svgIcon(store.theme === 'dark' ? 'sun' : 'moon', { size: 17 });
   btn.title = store.theme === 'dark' ? '切换回瓷白小馆亮色主题' : '切换为深夜食堂暗色主题';
   saveStore(store);
 }
@@ -125,18 +157,99 @@ function updateHeaderBadges() {
   );
 }
 
-function switchView(view) {
+function syncUrlHash(hash) {
+  try {
+    const nextHash = hash.startsWith('#') ? hash : `#${hash}`;
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+  } catch {
+    // ignore in restricted contexts
+  }
+}
+
+function switchView(view, { updateHash = true } = {}) {
   activeView = view;
   document.querySelectorAll('.nav-tab').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.view === view);
+    const active = btn.dataset.view === view;
+    btn.classList.toggle('is-active', active);
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
   document.querySelectorAll('.view-panel').forEach((panel) => {
     panel.classList.toggle('is-active', panel.id === `view-${view}`);
   });
+  if (view === 'studio') renderActiveRecipe();
   if (view === 'catalog') renderCatalog();
   if (view === 'sauces') renderSauceLab();
   if (view === 'diary') renderDiaryView();
+  if (updateHash) {
+    if (view === 'studio' && activeEntry?.recipe && !activeEntry.recipe.isFormula) {
+      syncUrlHash(`recipe=${activeEntry.recipe.id}`);
+    } else {
+      syncUrlHash(view);
+    }
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function scrollToRecipeOnCompact() {
+  if (window.innerWidth <= 1080) {
+    requestAnimationFrame(() => {
+      document.getElementById('recipeStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+}
+
+function checkNewBadges(prevUnlockedIds) {
+  const nextStats = computeKitchenStats(store);
+  const nextUnlocked = getUnlockedBadgeIds(nextStats, KITCHEN_BADGES);
+  const newlyUnlocked = KITCHEN_BADGES.filter(
+    (b) => nextUnlocked.has(b.id) && !prevUnlockedIds.has(b.id)
+  );
+  if (newlyUnlocked.length > 0) {
+    playKitchenChime('celebrate');
+    newlyUnlocked.forEach((b, idx) => {
+      setTimeout(() => {
+        showToast(`🏅 解锁新徽章：${b.icon} ${b.name}！`, { celebrate: true, duration: 3400 });
+      }, idx * 450);
+    });
+  }
+}
+
+/* ==========================================================================
+   声音氛围面板
+   ========================================================================== */
+function renderAmbientPopover() {
+  const status = getAmbientStatus();
+  const btn = document.getElementById('ambientSoundBtn');
+  btn.classList.toggle('is-on', status.playing);
+  btn.innerHTML = svgIcon(status.playing ? 'soundwave' : 'rain', { size: 17 });
+
+  const toggleBtn = document.getElementById('ambientMasterToggle');
+  toggleBtn.textContent = status.playing ? '暂停' : '开启';
+  toggleBtn.className = status.playing ? 'btn btn-primary btn-sm' : 'btn btn-soft btn-sm';
+
+  const slider = document.getElementById('ambientVolSlider');
+  slider.value = String(Math.round((store.ambientVolume || 0.65) * 100));
+
+  document.getElementById('ambientModeList').innerHTML = AMBIENT_MODES.map((m) => {
+    const active = (store.ambientMode || 'rain') === m.id;
+    return `
+      <button class="ambient-mode-btn ${active ? 'is-active' : ''}" data-ambient-mode="${m.id}" type="button">
+        <span class="ambient-mode-name">${escapeHtml(m.label)}${active && status.playing ? ' · 播放中' : ''}</span>
+        <span class="ambient-mode-desc">${escapeHtml(m.desc)}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function setAmbientPopoverOpen(open) {
+  const pop = document.getElementById('ambientPopover');
+  const btn = document.getElementById('ambientSoundBtn');
+  pop.classList.toggle('is-open', open);
+  btn.setAttribute('aria-expanded', String(open));
+  if (open) renderAmbientPopover();
 }
 
 /* ==========================================================================
@@ -150,8 +263,9 @@ function renderRescueStrip() {
       class="rescue-card ${activeRescueId === p.id ? 'is-active' : ''}"
       data-rescue-id="${p.id}"
       type="button"
+      aria-pressed="${activeRescueId === p.id}"
     >
-      <span class="rescue-icon">${p.icon}</span>
+      <span class="rescue-icon-wrap">${svgIcon(p.svgIcon || 'sparkle', { size: 17 })}</span>
       <span class="rescue-title">${escapeHtml(p.title)}</span>
       <span class="rescue-desc">${escapeHtml(p.desc)}</span>
     </button>
@@ -199,13 +313,18 @@ function renderWorkbench() {
   const tray = document.getElementById('selectedTray');
   const allSelected = [...store.ingredients];
   if (allSelected.length === 0) {
-    tray.innerHTML = `<span class="tray-hint">不选食材也能按洗锅底线和情绪直接出菜，或点上方「1秒救命」</span>`;
+    tray.innerHTML = `<span class="tray-hint">不选食材也能按洗锅底线与情绪出菜，或点上方「1秒救命」</span>`;
   } else {
     tray.innerHTML = allSelected
       .map((item) => {
         const isCustom = store.customIngredients.includes(item);
         return `
-          <button class="selected-chip ${isCustom ? 'is-custom' : ''}" data-remove-ing="${escapeHtml(item)}" type="button">
+          <button
+            class="selected-chip ${isCustom ? 'is-custom' : ''}"
+            data-remove-ing="${escapeHtml(item)}"
+            type="button"
+            aria-label="移除 ${escapeHtml(item)}"
+          >
             <span>${escapeHtml(item)}</span>
             <span aria-hidden="true">✕</span>
           </button>
@@ -214,18 +333,22 @@ function renderWorkbench() {
       .join('');
   }
 
-  // 食材分类 tabs
-  document.getElementById('ingCatTabs').innerHTML = INGREDIENT_CATEGORIES.map(
-    (cat) => `
-    <button
-      class="ing-cat-tab ${activeIngCat === cat.id ? 'is-active' : ''}"
-      data-ing-cat="${cat.id}"
-      type="button"
-      role="tab"
-      aria-selected="${activeIngCat === cat.id}"
-    >${escapeHtml(cat.label)}</button>
-  `
-  ).join('');
+  // 食材分类 tabs（含当前分类已选计数）
+  document.getElementById('ingCatTabs').innerHTML = INGREDIENT_CATEGORIES.map((cat) => {
+    const selectedInCat = cat.items.filter((i) => store.ingredients.includes(i)).length;
+    return `
+      <button
+        class="ing-cat-tab ${activeIngCat === cat.id ? 'is-active' : ''}"
+        data-ing-cat="${cat.id}"
+        type="button"
+        role="tab"
+        aria-selected="${activeIngCat === cat.id}"
+      >
+        <span>${escapeHtml(cat.label)}</span>
+        ${selectedInCat > 0 ? `<span class="ing-cat-count">${selectedInCat}</span>` : ''}
+      </button>
+    `;
+  }).join('');
 
   const curCat = INGREDIENT_CATEGORIES.find((c) => c.id === activeIngCat) || INGREDIENT_CATEGORIES[0];
   document.getElementById('ingPool').innerHTML = curCat.items
@@ -235,13 +358,19 @@ function renderWorkbench() {
         class="ing-chip ${store.ingredients.includes(item) ? 'is-selected' : ''}"
         data-toggle-ing="${escapeHtml(item)}"
         type="button"
+        aria-pressed="${store.ingredients.includes(item)}"
       >${escapeHtml(item)}</button>
     `
     )
     .join('');
+
+  // 更新按钮图标
+  document.getElementById('matchNowBtn').innerHTML = `${svgIcon('sparkle', { size: 16 })} <span>翻开今晚的治愈食谱</span>`;
+  document.getElementById('forceFormulaBtn').innerHTML = `${svgIcon('flask', { size: 15 })} <span>边角料万能公式</span>`;
+  document.getElementById('randomRescueBtn').innerHTML = `${svgIcon('dice', { size: 15 })} <span>随机盲选救命</span>`;
 }
 
-function runMatching({ forceFormula = false } = {}) {
+function runMatching({ forceFormula = false, syncHash = false } = {}) {
   currentMatchBundle = matchRecipes({
     level: store.level,
     moods: store.moods,
@@ -261,6 +390,7 @@ function runMatching({ forceFormula = false } = {}) {
       matchPercent: 99,
       matchedCore: store.ingredients,
       missingCore: [],
+      matchReason: '按现有边角料实时合成',
       isFormulaResult: true,
       formulaReason: '已按你的洗锅底线与当前残菜实时合成专属一锅万能公式',
     };
@@ -269,78 +399,173 @@ function runMatching({ forceFormula = false } = {}) {
   }
 
   checkedSteps.clear();
+  activeSwapIng = null;
+  cookedRecentlyId = null;
   renderActiveRecipe();
   renderAlternatives();
+  if (syncHash && activeEntry?.recipe && !activeEntry.recipe.isFormula) {
+    syncUrlHash(`recipe=${activeEntry.recipe.id}`);
+  }
 }
 
-function selectRecipeIntoStudio(recipe) {
-  activeEntry = {
-    recipe,
-    matchPercent: 96,
-    matchedCore: (recipe.coreIngredients || []).filter((i) => store.ingredients.includes(i)),
-    missingCore: (recipe.coreIngredients || []).filter((i) => !store.ingredients.includes(i)),
-    isFormulaResult: Boolean(recipe.isFormula),
-    formulaReason: recipe.isFormula ? '来自边角料万能公式' : '',
-  };
+function selectRecipeIntoStudio(recipe, { switchToStudio = true, updateHash = true } = {}) {
+  // 若是菜谱库中的正式菜谱，优先取最新定义
+  const latestRecipe = recipe.isFormula
+    ? recipe
+    : RECIPES.find((r) => r.id === recipe.id) || recipe;
+
+  // 确保有备选池可供切换
+  if (!currentMatchBundle) {
+    currentMatchBundle = matchRecipes({
+      level: store.level,
+      moods: store.moods,
+      ingredients: store.ingredients,
+      customIngredients: store.customIngredients,
+    });
+  }
+
+  activeEntry = latestRecipe.isFormula
+    ? {
+        recipe: latestRecipe,
+        matchPercent: 98,
+        matchedCore: latestRecipe.coreIngredients || [],
+        missingCore: [],
+        matchReason: '专属边角料万能公式',
+        isFormulaResult: true,
+        formulaReason: '来自情绪边角料万能公式',
+      }
+    : scoreSingleRecipe(latestRecipe, {
+        level: store.level,
+        moods: store.moods,
+        ingredients: store.ingredients,
+        customIngredients: store.customIngredients,
+      });
+
   checkedSteps.clear();
+  activeSwapIng = null;
+  cookedRecentlyId = null;
   renderActiveRecipe();
-  switchView('studio');
+  renderAlternatives();
+
+  if (switchToStudio) {
+    switchView('studio', { updateHash: false });
+  }
+  if (updateHash && !latestRecipe.isFormula) {
+    syncUrlHash(`recipe=${latestRecipe.id}`);
+  }
 }
 
 function renderActiveRecipe() {
   if (!activeEntry) return;
   const r = activeEntry.recipe;
   const isFav = store.favorites.some((f) => f.id === r.id);
+  const appliance = getRecipeAppliance(r);
+  const savedYuan = estimateTakeoutSavings(r.estimatedCost);
+  const justCooked = cookedRecentlyId === r.id;
 
   // 万能公式提示
   const alertEl = document.getElementById('formulaAlert');
   if (activeEntry.isFormulaResult && activeEntry.formulaReason) {
     alertEl.classList.add('is-visible');
+    document.getElementById('formulaAlertIcon').innerHTML = svgIcon('flask', { size: 17 });
     document.getElementById('formulaAlertText').textContent = activeEntry.formulaReason;
   } else {
     alertEl.classList.remove('is-visible');
+  }
+
+  // 高一档洗锅等级温和提示（永不越级强推）
+  const hintEl = document.getElementById('higherLevelHint');
+  const higher = currentMatchBundle?.higherLevelHint;
+  if (higher && higher.recipe.id !== r.id && r.level <= store.level) {
+    hintEl.classList.add('is-visible');
+    document.getElementById('higherLevelHintText').textContent =
+      `冰箱食材刚好命中 Lv.${higher.recipe.level}「${higher.recipe.title}」（${higher.matchedCore.length} 项核心料）`;
+    document.getElementById('acceptHigherLevelBtn').dataset.higherRecipeId = higher.recipe.id;
+  } else {
+    hintEl.classList.remove('is-visible');
   }
 
   const totalSteps = (r.steps || []).length;
   const doneCount = checkedSteps.size;
   const pct = totalSteps > 0 ? Math.round((doneCount / totalSteps) * 100) : 0;
 
-  // 食材匹配状态（缺少的可点看替代方案）
+  // 食材匹配状态（缺少的可点看替代方案 + 一键复制缺料清单）
   const haveChips = (activeEntry.matchedCore || []).map(
-    (i) => `<span class="ing-status-pill is-have">✓ 已有 ${escapeHtml(i)}</span>`
+    (i) => `<span class="ing-status-pill is-have">${svgIcon('check', { size: 13 })} 已有 ${escapeHtml(i)}</span>`
   );
-  const missChips = (activeEntry.missingCore || []).map((i) => {
-    const hasSwap = Boolean(INGREDIENT_SWAPS[i]);
-    return `<button class="ing-status-pill is-miss" data-swap-ing="${escapeHtml(i)}" type="button" title="点击查看替代食材">${
-      hasSwap ? `🔄 缺 ${escapeHtml(i)}（点我看替代）` : `需备 ${escapeHtml(i)}`
-    }</button>`;
+  const missList = activeEntry.missingCore || [];
+  const missChips = missList.map((i) => {
+    const isActive = activeSwapIng === i;
+    return `<button class="ing-status-pill is-miss ${isActive ? 'is-active' : ''}" data-swap-ing="${escapeHtml(i)}" type="button" title="点击查看厨房平替食材">${svgIcon('swap', { size: 13 })} 缺 ${escapeHtml(i)} · 看平替</button>`;
   });
+
+  const copyMissingBtn =
+    missList.length > 0
+      ? `<button id="copyMissingBtn" class="btn btn-ghost btn-sm" type="button">${svgIcon('copy', { size: 13 })} 复制缺料</button>`
+      : '';
 
   const scaledDetails = (r.ingredientDetails || []).map((line) =>
     scaleIngredientLine(line, activeServings)
   );
+  const scaledSauce = r.sauceFormula ? scaleIngredientLine(r.sauceFormula, activeServings) : '';
+
+  // 渲染平替提示框
+  let swapBoxHtml = '<div id="swapHintBox" class="swap-hint-box"></div>';
+  if (activeSwapIng) {
+    const swaps = INGREDIENT_SWAPS[activeSwapIng];
+    if (swaps && swaps.length > 0) {
+      swapBoxHtml = `
+        <div id="swapHintBox" class="swap-hint-box is-visible">
+          <div class="swap-hint-title">家里没有「${escapeHtml(activeSwapIng)}」？可以直接用这些厨房平替：</div>
+          <div class="swap-chip-list">
+            ${swaps.map((s) => `<span class="swap-option-tag">${escapeHtml(s)}</span>`).join('')}
+          </div>
+        </div>
+      `;
+    } else {
+      swapBoxHtml = `
+        <div id="swapHintBox" class="swap-hint-box is-visible">
+          <div class="swap-hint-title">没有「${escapeHtml(activeSwapIng)}」也可以省略，或点左侧「边角料万能公式」按现有食材重组。</div>
+        </div>
+      `;
+    }
+  }
 
   const stage = document.getElementById('recipeStage');
   stage.innerHTML = `
     <div class="stage-hero">
-      <img class="stage-hero-img" src="${escapeHtml(r.cover || 'assets/dish_onepot_rice.jpg')}" alt="${escapeHtml(r.title)}" />
+      <img
+        class="stage-hero-img"
+        src="${escapeHtml(r.cover || 'assets/dish_onepot_rice.jpg')}"
+        alt="${escapeHtml(r.title)}"
+        width="1200"
+        height="670"
+        decoding="async"
+      />
       <div class="stage-hero-scrim"></div>
       <div class="stage-hero-top">
         <div class="hero-badge-group">
           <span class="glass-pill is-accent">Lv.${r.level} · ${escapeHtml(r.categoryTag)}</span>
-          <span class="glass-pill is-mint">🫧 ${escapeHtml(r.dishCost)}</span>
+          <span class="glass-pill is-mint">${escapeHtml(r.dishCost)}</span>
           <span class="glass-pill">契合度 ${activeEntry.matchPercent || 95}%</span>
         </div>
         <div class="hero-badge-group">
-          <button id="stageFavBtn" class="glass-pill" type="button" style="border:none;">
-            ${isFav ? '♥ 已收藏' : '♡ 收藏'}
+          <button id="stageFavBtn" class="glass-pill ${isFav ? 'is-fav-active' : ''}" type="button" aria-pressed="${isFav}">
+            ${svgIcon(isFav ? 'heartFilled' : 'heart', { size: 14 })}
+            <span>${isFav ? '已收藏' : '收藏'}</span>
           </button>
-          <button id="stageExportBtn" class="glass-pill" type="button" style="border:none;">
-            🖼️ 存卡片
+          <button id="stageExportBtn" class="glass-pill" type="button">
+            ${svgIcon('image', { size: 14 })}
+            <span>存卡片</span>
           </button>
         </div>
       </div>
       <div class="stage-hero-bottom">
+        ${
+          activeEntry.matchReason
+            ? `<div class="stage-match-kicker">${svgIcon('sparkle', { size: 13 })} ${escapeHtml(activeEntry.matchReason)} · ${escapeHtml(appliance)}</div>`
+            : ''
+        }
         <h2 class="stage-title">${escapeHtml(r.title)}</h2>
         <p class="stage-subtitle">${escapeHtml(r.subtitle)}</p>
       </div>
@@ -352,41 +577,50 @@ function renderActiveRecipe() {
       <div class="metrics-row">
         <div class="metric-box">
           <div class="metric-label">预计耗时</div>
-          <div class="metric-val">⏱ ${r.prepMinutes} 分钟</div>
+          <div class="metric-val">${svgIcon('clock', { size: 15 })} ${r.prepMinutes} 分钟</div>
+          <div class="metric-sub">${escapeHtml(appliance)}</div>
         </div>
         <div class="metric-box is-mint">
           <div class="metric-label">洗锅成本</div>
           <div class="metric-val">${escapeHtml(r.dishCost)}</div>
+          <div class="metric-sub">少洗 ${r.potsSaved || 2} 口锅</div>
         </div>
         <div class="metric-box">
-          <div class="metric-label">比外卖省</div>
+          <div class="metric-label">预估食材成本</div>
           <div class="metric-val">${escapeHtml(r.estimatedCost || '约 ¥6')}</div>
+          <div class="metric-sub">对比外卖约省 ¥${savedYuan}</div>
         </div>
         <div class="metric-box is-mint">
-          <div class="metric-label">本顿少洗</div>
-          <div class="metric-val">少洗 ${r.potsSaved || 2} 口锅</div>
+          <div class="metric-label">洗碗省时</div>
+          <div class="metric-val">约 ${(r.potsSaved || 2) * 6} 分钟</div>
+          <div class="metric-sub">多留点时间休息</div>
         </div>
       </div>
 
       <div class="stage-cta-bar">
         <button id="enterFocusCookBtn" class="btn btn-primary btn-lg" type="button">
-          🔥 开始做这道菜 · 进入专注下厨模式
+          ${svgIcon('flame', { size: 17 })}
+          <span>${doneCount > 0 && doneCount < totalSteps ? `继续第 ${findResumeStepIndex(totalSteps) + 1} 步 · 专注下厨` : '开始做这道菜 · 进入专注下厨模式'}</span>
         </button>
-        <button id="markCookedBtn" class="btn btn-mint" type="button">
-          ✅ 今晚做过了（+少洗${r.potsSaved || 2}锅）
+        <button id="markCookedBtn" class="btn btn-mint" type="button" ${justCooked ? 'disabled' : ''}>
+          ${svgIcon('checkCircle', { size: 16 })}
+          <span>${justCooked ? '已记入今晚治愈食记' : `今晚做过了（+少洗${r.potsSaved || 2}锅）`}</span>
         </button>
       </div>
 
       <!-- 准备食材 + 人份缩放 -->
       <div class="block-head">
-        <h3 class="block-title">🥬 准备食材</h3>
-        <div class="serving-switcher" role="group" aria-label="人份自动换算">
-          ${[1, 2, 3]
-            .map(
-              (n) =>
-                `<button class="serving-btn ${activeServings === n ? 'is-active' : ''}" data-servings="${n}" type="button">${n} 人食</button>`
-            )
-            .join('')}
+        <h3 class="block-title">${svgIcon('list', { size: 16 })} 准备食材</h3>
+        <div class="block-head-actions">
+          ${copyMissingBtn}
+          <div class="serving-switcher" role="group" aria-label="人份自动换算">
+            ${[1, 2, 3]
+              .map(
+                (n) =>
+                  `<button class="serving-btn ${activeServings === n ? 'is-active' : ''}" data-servings="${n}" type="button">${n} 人食</button>`
+              )
+              .join('')}
+          </div>
         </div>
       </div>
 
@@ -395,21 +629,21 @@ function renderActiveRecipe() {
           ? `<div class="match-status-row">${haveChips.join('')}${missChips.join('')}</div>`
           : ''
       }
-      <div id="swapHintBox" class="swap-hint-box"></div>
+      ${swapBoxHtml}
 
       <ul class="ing-detail-grid">
         ${scaledDetails.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}
       </ul>
 
       ${
-        r.sauceFormula
-          ? `<div class="sauce-callout"><strong>🧪 黄金灵魂酱汁：</strong>${escapeHtml(r.sauceFormula)}</div>`
+        scaledSauce
+          ? `<div class="sauce-callout"><strong>黄金灵魂酱汁${activeServings > 1 ? `（${activeServings} 人份）` : ''}：</strong>${escapeHtml(scaledSauce)}</div>`
           : ''
       }
 
       <!-- 互动手顺勾选 -->
       <div class="block-head">
-        <h3 class="block-title">🍳 一锅手顺（点圆圈打卡进度）</h3>
+        <h3 class="block-title">${svgIcon('pot', { size: 16 })} 一锅手顺（点圆圈打卡进度）</h3>
         <span class="wb-hint">已完成 ${doneCount} / ${totalSteps} 步</span>
       </div>
       <div class="step-progress-bar" aria-hidden="true">
@@ -422,14 +656,14 @@ function renderActiveRecipe() {
             const done = checkedSteps.has(idx);
             return `
             <li class="step-row ${done ? 'is-done' : ''}">
-              <button class="step-check-btn" data-toggle-step="${idx}" type="button" aria-label="标记第 ${idx + 1} 步完成">✓</button>
+              <button class="step-check-btn" data-toggle-step="${idx}" type="button" aria-label="标记第 ${idx + 1} 步完成" aria-pressed="${done}">✓</button>
               <div class="step-content">
                 <div class="step-text">${idx + 1}. ${escapeHtml(st.text)}</div>
-                ${st.tip ? `<div class="step-tip">💡 小贴士：${escapeHtml(st.tip)}</div>` : ''}
+                ${st.tip ? `<div class="step-tip">小贴士：${escapeHtml(st.tip)}</div>` : ''}
               </div>
               ${
                 st.minutes > 0
-                  ? `<button class="btn btn-soft btn-sm" data-step-timer-idx="${idx}" type="button">⏱ ${st.minutes}分</button>`
+                  ? `<button class="btn btn-soft btn-sm" data-step-timer-idx="${idx}" type="button" title="进入专注下厨并启动 ${st.minutes} 分钟倒计时">${svgIcon('clock', { size: 13 })} ${st.minutes}分</button>`
                   : ''
               }
             </li>
@@ -438,23 +672,56 @@ function renderActiveRecipe() {
           .join('')}
       </ol>
 
-      <div class="plating-callout">🫧 <strong>少洗锅收尾：</strong>${escapeHtml(r.platingNote)}</div>
+      <div class="plating-callout"><strong>少洗锅收尾：</strong>${escapeHtml(r.platingNote)}</div>
     </div>
   `;
 }
 
+function findResumeStepIndex(totalSteps) {
+  for (let i = 0; i < totalSteps; i++) {
+    if (!checkedSteps.has(i)) return i;
+  }
+  return 0;
+}
+
+function getDisplayedAlternatives() {
+  if (!currentMatchBundle) return [];
+  const activeId = activeEntry?.recipe?.id;
+  const pool = [
+    ...(currentMatchBundle.formulaTriggered ? [currentMatchBundle.formulaEntry] : []),
+    ...(currentMatchBundle.candidatePool || currentMatchBundle.alternatives || []),
+  ];
+  const unique = [];
+  const seen = new Set();
+  for (const entry of pool) {
+    if (!entry?.recipe || entry.recipe.id === activeId || seen.has(entry.recipe.id)) continue;
+    seen.add(entry.recipe.id);
+    unique.push(entry);
+    if (unique.length >= 4) break;
+  }
+  return unique;
+}
+
 function renderAlternatives() {
-  const alts = currentMatchBundle?.alternatives || [];
-  document.getElementById('altCountHint').textContent = `当前洗锅底线共有 ${currentMatchBundle?.totalMatches || 0} 道可选`;
+  const alts = getDisplayedAlternatives();
+  document.getElementById('altCountHint').textContent = `当前 Lv.${store.level} 底线共有 ${currentMatchBundle?.totalMatches || 0} 道可选`;
   document.getElementById('altGrid').innerHTML = alts
     .map(
       (entry) => `
       <button class="alt-card" data-pick-alt="${escapeHtml(entry.recipe.id)}" type="button">
-        <img class="alt-thumb" src="${escapeHtml(entry.recipe.cover)}" alt="${escapeHtml(entry.recipe.title)}" />
+        <img
+          class="alt-thumb"
+          src="${escapeHtml(entry.recipe.cover)}"
+          alt="${escapeHtml(entry.recipe.title)}"
+          width="192"
+          height="152"
+          loading="lazy"
+          decoding="async"
+        />
         <div class="alt-info">
           <div class="alt-title">${escapeHtml(entry.recipe.title)}</div>
-          <div class="alt-meta">Lv.${entry.recipe.level} · ⏱ ${entry.recipe.prepMinutes}分 · ${escapeHtml(entry.recipe.dishCost)}</div>
-          <div class="alt-meta" style="color:var(--accent); font-weight:700;">契合度 ${entry.matchPercent}%</div>
+          <div class="alt-meta">Lv.${entry.recipe.level} · ${entry.recipe.prepMinutes}分 · ${escapeHtml(entry.recipe.dishCost)}</div>
+          <div class="alt-reason">契合度 ${entry.matchPercent}% · ${escapeHtml(entry.matchReason || '')}</div>
         </div>
       </button>
     `
@@ -472,6 +739,7 @@ function renderCatalog() {
       (l) =>
         `<button class="filter-pill ${catalogFilters.level === String(l.level) ? 'is-active' : ''}" data-cat-level="${l.level}" type="button">${l.code} ${escapeHtml(l.shortTitle)}</button>`
     ),
+    `<button class="filter-pill ${catalogFilters.onlyFav ? 'is-active' : ''}" data-cat-only-fav="1" type="button">${svgIcon(catalogFilters.onlyFav ? 'heartFilled' : 'heart', { size: 13 })} 仅看收藏 (${store.favorites.length})</button>`,
   ].join('');
 
   document.getElementById('catalogMoodFilters').innerHTML = [
@@ -482,56 +750,122 @@ function renderCatalog() {
     ),
   ].join('');
 
-  const kw = catalogFilters.keyword.trim().toLowerCase();
+  const rawKw = catalogFilters.keyword.trim();
+  const kwLower = rawKw.toLowerCase();
+  const resolvedKw = resolveIngredientInput(rawKw).canonical.toLowerCase();
+  const favIdSet = new Set(store.favorites.map((f) => f.id));
+
+  const scoredMap = new Map(
+    RECIPES.map((r) => [
+      r.id,
+      scoreSingleRecipe(r, {
+        level: store.level,
+        moods: store.moods,
+        ingredients: store.ingredients,
+        customIngredients: store.customIngredients,
+      }),
+    ])
+  );
+
   const list = RECIPES.filter((r) => {
     if (catalogFilters.level !== 'all' && String(r.level) !== catalogFilters.level) return false;
     if (catalogFilters.mood !== 'all' && !r.moods.includes(catalogFilters.mood)) return false;
-    if (kw) {
+    if (catalogFilters.onlyFav && !favIdSet.has(r.id)) return false;
+    if (kwLower) {
       const hay = [
         r.title,
         r.subtitle,
         r.categoryTag,
         r.dishCost,
+        getRecipeAppliance(r),
         ...(r.coreIngredients || []),
         ...(r.optionalIngredients || []),
       ]
         .join(' ')
         .toLowerCase();
-      if (!hay.includes(kw)) return false;
+      if (!hay.includes(kwLower) && !(resolvedKw && hay.includes(resolvedKw))) return false;
     }
     return true;
   });
 
   if (catalogFilters.sort === 'time') {
-    list.sort((a, b) => a.prepMinutes - b.prepMinutes);
+    list.sort((a, b) => a.prepMinutes - b.prepMinutes || a.level - b.level);
+  } else if (catalogFilters.sort === 'fridge') {
+    list.sort((a, b) => (scoredMap.get(b.id)?.score || 0) - (scoredMap.get(a.id)?.score || 0));
   } else {
     list.sort((a, b) => a.level - b.level || a.prepMinutes - b.prepMinutes);
   }
 
-  document.getElementById('catalogSummary').textContent = `共展示 ${list.length} / ${RECIPES.length} 道原创低洗锅治愈食谱`;
+  const hasFilters =
+    Boolean(rawKw) ||
+    catalogFilters.level !== 'all' ||
+    catalogFilters.mood !== 'all' ||
+    catalogFilters.onlyFav;
 
-  document.getElementById('catalogGrid').innerHTML = list
-    .map(
-      (r) => `
+  document.getElementById('catalogSummary').textContent = `共展示 ${list.length} / ${RECIPES.length} 道原创低洗锅治愈食谱${
+    store.ingredients.length > 0 ? ` · 当前冰箱已选 ${store.ingredients.length} 样食材` : ''
+  }`;
+  document.getElementById('catalogResetBtn').style.display = hasFilters ? 'inline-flex' : 'none';
+
+  const grid = document.getElementById('catalogGrid');
+  if (list.length === 0) {
+    grid.innerHTML = `
+      <div class="catalog-empty">
+        <div style="font-weight:800; font-size:1rem;">没有找到符合当前筛选条件的菜谱</div>
+        <div class="wb-hint">试试放宽洗锅等级或清空关键词，或者回料理台用「边角料万能公式」实时合成一道！</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+          <button class="btn btn-primary btn-sm" data-reset-catalog="1" type="button">重置全部筛选</button>
+          <button class="btn btn-soft btn-sm" data-go-formula="1" type="button">去用边角料万能公式</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = list
+    .map((r) => {
+      const isFav = favIdSet.has(r.id);
+      const entry = scoredMap.get(r.id);
+      const appliance = getRecipeAppliance(r);
+      const matchBadge =
+        store.ingredients.length > 0 && entry && entry.matchedCore.length > 0
+          ? `<span class="dish-meta-tag is-match">已有 ${entry.matchedCore.length}/${r.coreIngredients.length} 核心料</span>`
+          : '';
+      return `
       <article class="dish-card">
-        <div class="dish-card-media" data-open-recipe="${escapeHtml(r.id)}">
-          <img src="${escapeHtml(r.cover)}" alt="${escapeHtml(r.title)}" />
+        <div class="dish-card-media">
+          <button class="dish-card-open-hit" data-open-recipe="${escapeHtml(r.id)}" type="button" aria-label="打开 ${escapeHtml(r.title)}">
+            <img src="${escapeHtml(r.cover)}" alt="${escapeHtml(r.title)}" width="1200" height="670" loading="lazy" decoding="async" />
+          </button>
           <div class="dish-card-badges">
             <span class="glass-pill is-accent">Lv.${r.level}</span>
             <span class="glass-pill is-mint">${escapeHtml(r.dishCost)}</span>
           </div>
+          <button
+            class="dish-card-fav-btn ${isFav ? 'is-fav' : ''}"
+            data-toggle-cat-fav="${escapeHtml(r.id)}"
+            type="button"
+            aria-label="${isFav ? '取消收藏' : '收藏'} ${escapeHtml(r.title)}"
+            aria-pressed="${isFav}"
+          >
+            ${svgIcon(isFav ? 'heartFilled' : 'heart', { size: 16 })}
+          </button>
         </div>
         <div class="dish-card-body">
-          <h3 class="dish-card-title" data-open-recipe="${escapeHtml(r.id)}">${escapeHtml(r.title)}</h3>
+          <button class="dish-card-title-btn" data-open-recipe="${escapeHtml(r.id)}" type="button">${escapeHtml(r.title)}</button>
           <p class="dish-card-sub">${escapeHtml(r.subtitle)}</p>
+          <div class="dish-card-tags">
+            <span class="dish-meta-tag">${escapeHtml(appliance)}</span>
+            ${matchBadge}
+          </div>
           <div class="dish-card-foot">
-            <span class="wb-hint">⏱ ${r.prepMinutes} 分钟 · ${escapeHtml(r.estimatedCost)}</span>
+            <span class="wb-hint">${r.prepMinutes} 分钟 · ${escapeHtml(r.estimatedCost)}</span>
             <button class="btn btn-primary btn-sm" data-open-recipe="${escapeHtml(r.id)}" type="button">去做这道</button>
           </div>
         </div>
       </article>
-    `
-    )
+    `;
+    })
     .join('');
 }
 
@@ -539,43 +873,59 @@ function renderCatalog() {
    视图三：黄金万能酱汁实验室
    ========================================================================== */
 function renderSauceLab() {
-  const fmt = (n) => {
-    const v = Math.round(n * sauceMultiplier * 10) / 10;
-    return Number.isInteger(v) ? String(v) : String(v);
-  };
+  document.getElementById('sauceGrid').innerHTML = SAUCE_LAB_FORMULAS.map((s) => {
+    const relatedRecipes = (s.relatedRecipeIds || [])
+      .map((id) => RECIPES.find((r) => r.id === id))
+      .filter(Boolean);
 
-  document.getElementById('sauceGrid').innerHTML = SAUCE_LAB_FORMULAS.map(
-    (s) => `
+    return `
     <article class="sauce-card">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+      <div class="sauce-card-head">
         <div>
-          <h3 style="margin:0 0 4px; font-size:1.05rem; font-weight:800;">${escapeHtml(s.name)}</h3>
+          <h3 class="sauce-card-title">${escapeHtml(s.name)}</h3>
           <div class="wb-hint">${escapeHtml(s.tag)}</div>
         </div>
         <span class="ing-status-pill is-have">${escapeHtml(s.heat)}</span>
       </div>
 
-      <div style="font-size:0.82rem; color:var(--accent); font-weight:700;">✨ ${escapeHtml(s.mood)}</div>
+      <div class="sauce-mood-line">${escapeHtml(s.mood)}</div>
 
       <ul class="sauce-ratio-list">
         ${s.items
           .map(
             (it) =>
-              `<li><span>${escapeHtml(it.name)}</span><strong>${fmt(it.amount)} ${escapeHtml(it.unit)}</strong></li>`
+              `<li><span>${escapeHtml(it.name)}</span><strong>${formatScaledNumber(it.amount, sauceMultiplier)} ${escapeHtml(it.unit)}</strong></li>`
           )
           .join('')}
       </ul>
 
-      <div style="font-size:0.8rem; color:var(--text-secondary); background:var(--bg-subtle); padding:10px 12px; border-radius:11px;">
+      <div class="sauce-best-for">
         <strong>百搭食材：</strong>${escapeHtml(s.bestFor)}
       </div>
 
-      <div style="font-size:0.78rem; color:var(--text-muted); margin-top:auto;">💡 ${escapeHtml(s.tip)}</div>
+      <div class="sauce-tip">小贴士：${escapeHtml(s.tip)}</div>
 
-      <button class="btn btn-soft btn-sm" data-copy-sauce="${s.id}" type="button">📋 复制 ${sauceMultiplier} 人份配比</button>
+      ${
+        relatedRecipes.length > 0
+          ? `
+        <div class="sauce-related-row">
+          ${relatedRecipes
+            .map(
+              (r) =>
+                `<button class="sauce-recipe-chip" data-open-sauce-recipe="${escapeHtml(r.id)}" type="button">直达：${escapeHtml(r.title.slice(0, 11))}${r.title.length > 11 ? '…' : ''}</button>`
+            )
+            .join('')}
+        </div>
+      `
+          : ''
+      }
+
+      <button class="btn btn-soft btn-sm" data-copy-sauce="${s.id}" type="button">
+        ${svgIcon('copy', { size: 14 })} 复制 ${sauceMultiplier} 人份配比
+      </button>
     </article>
-  `
-  ).join('');
+  `;
+  }).join('');
 }
 
 /* ==========================================================================
@@ -583,6 +933,9 @@ function renderSauceLab() {
    ========================================================================== */
 function renderDiaryView() {
   const stats = computeKitchenStats(store);
+
+  document.getElementById('exportKitchenBtn').innerHTML = `${svgIcon('download', { size: 14 })} 导出食记备份`;
+  document.getElementById('importKitchenBtn').innerHTML = `${svgIcon('upload', { size: 14 })} 导入备份`;
 
   document.getElementById('statsGrid').innerHTML = `
     <div class="stat-card is-mint">
@@ -616,19 +969,21 @@ function renderDiaryView() {
 
   const favEl = document.getElementById('favoritesList');
   if (store.favorites.length === 0) {
-    favEl.innerHTML = `<div class="wb-hint" style="padding:18px 0;">还没收藏食谱，点主推菜谱右上角「♡ 收藏」即可收入私房菜单。</div>`;
+    favEl.innerHTML = `<div class="diary-empty">还没收藏食谱，在料理台或菜谱库点击「收藏」即可收入你的私房低洗锅菜单。</div>`;
   } else {
     favEl.innerHTML = store.favorites
       .map(
         (f) => `
       <div class="diary-item">
-        <div>
-          <div style="font-weight:800; font-size:0.9rem;">${escapeHtml(f.title)}</div>
-          <div class="wb-hint">Lv.${f.level} · ⏱ ${f.prepMinutes}分 · ${escapeHtml(f.dishCost)}</div>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-primary btn-sm" data-open-fav="${escapeHtml(f.id)}" type="button">去做</button>
-          <button class="btn btn-ghost btn-sm" data-remove-fav="${escapeHtml(f.id)}" type="button">删</button>
+        <div class="diary-item-top">
+          <div class="diary-item-info">
+            <button class="diary-item-title-btn" data-open-fav="${escapeHtml(f.id)}" type="button">${escapeHtml(f.title)}</button>
+            <div class="wb-hint">Lv.${f.level} · ${f.prepMinutes}分 · ${escapeHtml(f.dishCost)}</div>
+          </div>
+          <div class="diary-item-actions">
+            <button class="btn btn-primary btn-sm" data-open-fav="${escapeHtml(f.id)}" type="button">去做</button>
+            <button class="btn btn-ghost btn-sm" data-remove-fav="${escapeHtml(f.id)}" type="button">删</button>
+          </div>
         </div>
       </div>
     `
@@ -638,44 +993,164 @@ function renderDiaryView() {
 
   const histEl = document.getElementById('cookedHistoryList');
   if (store.diary.length === 0) {
-    histEl.innerHTML = `<div class="wb-hint" style="padding:18px 0;">做完一顿饭后点击「✅ 今晚做过了」，记录你的少洗锅治愈食记。</div>`;
+    histEl.innerHTML = `<div class="diary-empty">做完一顿热饭后点击「今晚做过了」，自动记录少洗锅战绩，还可以写下你的独家调味心得。</div>`;
   } else {
-    histEl.innerHTML = store.diary
-      .slice(0, 20)
-      .map(
-        (d) => `
-      <div class="diary-item">
-        <div>
-          <div style="font-weight:800; font-size:0.9rem;">${escapeHtml(d.title)}</div>
-          <div class="wb-hint">${escapeHtml(d.dateLabel)} · 少洗 ${d.potsSaved || 2} 口锅</div>
+    const visibleItems = diaryShowAll ? store.diary : store.diary.slice(0, 20);
+    const itemsHtml = visibleItems
+      .map((d) => {
+        const isEditing = editingNoteLogId === d.logId;
+        const canReopen = Boolean(
+          RECIPES.some((r) => r.id === d.recipeId) ||
+            store.favorites.some((f) => f.id === d.recipeId)
+        );
+        return `
+        <div class="diary-item">
+          <div class="diary-item-top">
+            <div class="diary-item-info">
+              ${
+                canReopen
+                  ? `<button class="diary-item-title-btn" data-reopen-diary="${escapeHtml(d.recipeId)}" type="button" title="再次打开这道菜谱">${escapeHtml(d.title)}</button>`
+                  : `<div style="font-weight:800; font-size:0.9rem;">${escapeHtml(d.title)}</div>`
+              }
+              <div class="wb-hint">${escapeHtml(d.dateLabel)} · 少洗 ${d.potsSaved || 2} 口锅${d.savedYuan ? ` · 约省 ¥${d.savedYuan}` : ''}</div>
+            </div>
+            <div class="diary-item-actions">
+              <button class="btn btn-ghost btn-sm" data-edit-note="${escapeHtml(d.logId)}" type="button">${svgIcon('note', { size: 13 })} ${d.note ? '改心得' : '记心得'}</button>
+              <button class="btn btn-ghost btn-sm" data-delete-diary="${escapeHtml(d.logId)}" type="button">移除</button>
+            </div>
+          </div>
+          ${
+            d.note && !isEditing
+              ? `<div class="diary-note-preview">${escapeHtml(d.note)}</div>`
+              : ''
+          }
+          ${
+            isEditing
+              ? `
+            <form class="diary-note-form" data-save-note-form="${escapeHtml(d.logId)}">
+              <input class="text-input" name="note" type="text" maxlength="80" value="${escapeHtml(d.note || '')}" placeholder="记一句调味心得，如：少放半勺盐正好，加芝士超香" />
+              <button class="btn btn-primary btn-sm" type="submit">保存</button>
+              <button class="btn btn-ghost btn-sm" data-cancel-note="1" type="button">取消</button>
+            </form>
+          `
+              : ''
+          }
         </div>
-        <button class="btn btn-ghost btn-sm" data-delete-diary="${escapeHtml(d.logId)}" type="button">移除</button>
-      </div>
-    `
-      )
+      `;
+      })
       .join('');
+
+    const moreBtn =
+      store.diary.length > 20
+        ? `<div style="text-align:center; margin-top:8px;"><button id="toggleDiaryAllBtn" class="btn btn-outline btn-sm" type="button">${
+            diaryShowAll ? '收起早期记录' : `展开全部 ${store.diary.length} 条食记`
+          }</button></div>`
+        : '';
+
+    histEl.innerHTML = itemsHtml + moreBtn;
   }
 }
 
 /* ==========================================================================
-   专注下厨模式（一步一卡 + 环形计时 + 语音播报）
+   专注下厨模式（一步一卡 + 防漂移环形计时 + 食材速览 + 屏幕常亮 + 语音）
    ========================================================================== */
-function openFocusCookMode(startStepIndex = 0) {
+async function acquireWakeLock() {
+  const badge = document.getElementById('cookWakeBadge');
+  if (!('wakeLock' in navigator)) {
+    badge.classList.remove('is-active');
+    return;
+  }
+  try {
+    cookState.wakeLock = await navigator.wakeLock.request('screen');
+    badge.innerHTML = `${svgIcon('awake', { size: 12 })} 屏幕常亮中`;
+    badge.classList.add('is-active');
+    cookState.wakeLock.addEventListener('release', () => {
+      badge.classList.remove('is-active');
+    });
+  } catch {
+    badge.classList.remove('is-active');
+  }
+}
+
+async function releaseWakeLock() {
+  const badge = document.getElementById('cookWakeBadge');
+  badge.classList.remove('is-active');
+  if (cookState.wakeLock) {
+    try {
+      await cookState.wakeLock.release();
+    } catch {
+      // ignore
+    }
+    cookState.wakeLock = null;
+  }
+}
+
+function renderCookIngredientsDrawer() {
+  const drawer = document.getElementById('cookIngDrawer');
+  const btn = document.getElementById('cookToggleIngBtn');
+  drawer.classList.toggle('is-open', cookState.ingDrawerOpen);
+  btn.setAttribute('aria-expanded', String(cookState.ingDrawerOpen));
+  if (!cookState.ingDrawerOpen || !activeEntry?.recipe) return;
+
+  const r = activeEntry.recipe;
+  const scaled = (r.ingredientDetails || []).map((l) => scaleIngredientLine(l, activeServings));
+  const scaledSauce = r.sauceFormula ? scaleIngredientLine(r.sauceFormula, activeServings) : '';
+
+  drawer.innerHTML = `
+    <div class="block-head" style="margin-bottom:10px;">
+      <strong style="font-size:0.9rem;">本菜食材速览（${activeServings} 人食）</strong>
+      <span class="wb-hint">${escapeHtml(r.dishCost)}</span>
+    </div>
+    <ul class="ing-detail-grid" style="margin-bottom:${scaledSauce ? '10px' : '0'};">
+      ${scaled.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}
+    </ul>
+    ${
+      scaledSauce
+        ? `<div class="sauce-callout" style="margin-bottom:0;"><strong>灵魂酱汁：</strong>${escapeHtml(scaledSauce)}</div>`
+        : ''
+    }
+  `;
+}
+
+function updateVoiceBtnState() {
+  const btn = document.getElementById('cookVoiceBtn');
+  const active = isSpeechActive();
+  btn.innerHTML = `${svgIcon('volume', { size: 15 })} <span>${active ? '停止播报' : '语音读这一步'}</span>`;
+  btn.className = active ? 'btn btn-primary btn-sm' : 'btn btn-soft btn-sm';
+}
+
+function openFocusCookMode(startStepIndex = null) {
   if (!activeEntry?.recipe) return;
   const r = activeEntry.recipe;
-  cookState.stepIndex = Math.max(0, Math.min(startStepIndex, r.steps.length - 1));
+  const steps = r.steps || [];
+  const initialIdx =
+    typeof startStepIndex === 'number' ? startStepIndex : findResumeStepIndex(steps.length);
+
+  cookState.stepIndex = Math.max(0, Math.min(initialIdx, steps.length - 1));
+  cookState.ingDrawerOpen = false;
   document.getElementById('cookOverlayTitle').textContent = r.title;
   document.getElementById('cookOverlayMeta').textContent = `Lv.${r.level} · ${r.dishCost} · ${activeServings} 人食`;
+  renderCookIngredientsDrawer();
   renderFocusCookStep();
-  document.getElementById('cookOverlay').classList.add('is-open');
+
+  const overlay = document.getElementById('cookOverlay');
+  overlay.classList.add('is-open');
+  overlay.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
+  acquireWakeLock();
 }
 
 function closeFocusCookMode() {
   stopTimer();
   stopSpeech();
-  document.getElementById('cookOverlay').classList.remove('is-open');
+  updateVoiceBtnState();
+  releaseWakeLock();
+  const overlay = document.getElementById('cookOverlay');
+  overlay.classList.remove('is-open');
+  overlay.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
+  // 退出专注模式时立即把已勾选进度同步回主推食谱页
+  renderActiveRecipe();
 }
 
 function renderFocusCookStep() {
@@ -684,13 +1159,28 @@ function renderFocusCookStep() {
   const step = steps[cookState.stepIndex];
   if (!step) return;
 
+  stopSpeech();
+  updateVoiceBtnState();
+
   document.getElementById('cookStepKicker').textContent = `第 ${cookState.stepIndex + 1} / ${steps.length} 步`;
+  document.getElementById('cookProgressDots').innerHTML = steps
+    .map((_, idx) => {
+      const cls =
+        idx === cookState.stepIndex
+          ? 'is-current'
+          : checkedSteps.has(idx)
+            ? 'is-done'
+            : '';
+      return `<button class="cook-dot ${cls}" data-jump-step="${idx}" type="button" aria-label="跳到第 ${idx + 1} 步" aria-selected="${idx === cookState.stepIndex}"></button>`;
+    })
+    .join('');
+
   document.getElementById('cookStepText').textContent = step.text;
 
   const tipEl = document.getElementById('cookStepTip');
   if (step.tip) {
     tipEl.style.display = 'block';
-    tipEl.textContent = `💡 厨师贴士：${step.tip}`;
+    tipEl.textContent = `厨师贴士：${step.tip}`;
   } else {
     tipEl.style.display = 'none';
   }
@@ -698,7 +1188,7 @@ function renderFocusCookStep() {
   document.getElementById('cookPrevStepBtn').disabled = cookState.stepIndex === 0;
   const nextBtn = document.getElementById('cookNextStepBtn');
   if (cookState.stepIndex >= steps.length - 1) {
-    nextBtn.textContent = `🎉 做完开吃！记录少洗 ${r.potsSaved || 2} 锅`;
+    nextBtn.textContent = `做完开吃！记录少洗 ${r.potsSaved || 2} 锅`;
     nextBtn.className = 'btn btn-mint';
   } else {
     nextBtn.textContent = '下一步 →';
@@ -708,14 +1198,27 @@ function renderFocusCookStep() {
   // 自动同步当前步骤建议时长
   stopTimer();
   const mins = step.minutes > 0 ? step.minutes : 5;
-  setTimerMinutes(mins, step.minutes > 0 ? `本步建议 ${mins} 分钟` : '自由倒计时');
+  setTimerSeconds(mins * 60, step.minutes > 0 ? `本步建议 ${mins} 分钟` : '自由倒计时');
 }
 
-function setTimerMinutes(minutes, label = '步骤倒计时') {
+function setTimerSeconds(seconds, label = '步骤倒计时') {
   stopTimer();
-  cookState.totalSeconds = Math.max(60, minutes * 60);
+  cookState.totalSeconds = Math.max(30, seconds);
   cookState.remainingSeconds = cookState.totalSeconds;
+  cookState.finished = false;
   document.getElementById('cookTimerLabel').textContent = label;
+  updateTimerDisplay();
+}
+
+function nudgeTimerSeconds(deltaSec) {
+  const nextRem = Math.max(30, cookState.remainingSeconds + deltaSec);
+  cookState.remainingSeconds = nextRem;
+  cookState.totalSeconds = Math.max(cookState.totalSeconds, nextRem);
+  cookState.finished = false;
+  if (cookState.running) {
+    cookState.endTimestamp = Date.now() + nextRem * 1000;
+  }
+  document.getElementById('cookTimerLabel').textContent = '已微调时长';
   updateTimerDisplay();
 }
 
@@ -726,7 +1229,12 @@ function updateTimerDisplay() {
   const ratio = cookState.totalSeconds > 0 ? cookState.remainingSeconds / cookState.totalSeconds : 1;
   const offset = RING_CIRCUMFERENCE * (1 - ratio);
   document.getElementById('timerRingFg').setAttribute('stroke-dashoffset', offset.toFixed(1));
-  document.getElementById('cookTimerToggleBtn').textContent = cookState.running ? '⏸ 暂停' : '▶ 开始计时';
+  document.getElementById('timerRingWrap').classList.toggle('is-finished', cookState.finished);
+
+  const btn = document.getElementById('cookTimerToggleBtn');
+  btn.innerHTML = cookState.running
+    ? `${svgIcon('pause', { size: 13 })} 暂停`
+    : `${svgIcon('play', { size: 13 })} ${cookState.finished ? '再来一次' : '开始计时'}`;
 }
 
 function toggleTimer() {
@@ -737,18 +1245,23 @@ function toggleTimer() {
   if (cookState.remainingSeconds <= 0) {
     cookState.remainingSeconds = cookState.totalSeconds;
   }
+  cookState.finished = false;
   cookState.running = true;
+  cookState.endTimestamp = Date.now() + cookState.remainingSeconds * 1000;
   updateTimerDisplay();
+
   cookState.intervalId = setInterval(() => {
-    cookState.remainingSeconds -= 1;
-    if (cookState.remainingSeconds <= 0) {
-      cookState.remainingSeconds = 0;
+    const rem = Math.max(0, Math.ceil((cookState.endTimestamp - Date.now()) / 1000));
+    cookState.remainingSeconds = rem;
+    if (rem <= 0) {
+      cookState.finished = true;
       stopTimer();
-      playKitchenChime();
-      showToast('🔔 叮咚！倒计时结束，可以掀锅啦！');
+      playKitchenChime('timer');
+      showToast('叮咚！倒计时结束，可以掀锅啦！', { celebrate: true });
+    } else {
+      updateTimerDisplay();
     }
-    updateTimerDisplay();
-  }, 1000);
+  }, 250);
 }
 
 function stopTimer() {
@@ -764,6 +1277,7 @@ function stopTimer() {
    收藏、打卡与高清 PNG 菜谱卡导出
    ========================================================================== */
 function toggleFavorite(recipe) {
+  const prevBadges = getUnlockedBadgeIds(computeKitchenStats(store), KITCHEN_BADGES);
   const idx = store.favorites.findIndex((f) => f.id === recipe.id);
   if (idx >= 0) {
     store.favorites.splice(idx, 1);
@@ -774,27 +1288,38 @@ function toggleFavorite(recipe) {
   }
   saveStore(store);
   updateHeaderBadges();
-  renderActiveRecipe();
+  if (activeView === 'studio') renderActiveRecipe();
+  if (activeView === 'catalog') renderCatalog();
+  if (activeView === 'diary') renderDiaryView();
+  checkNewBadges(prevBadges);
 }
 
 function recordCookedMeal(recipe) {
+  const prevBadges = getUnlockedBadgeIds(computeKitchenStats(store), KITCHEN_BADGES);
   const now = new Date();
   const dateLabel = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const pots = recipe.potsSaved || 2;
+  const savedYuan = estimateTakeoutSavings(recipe.estimatedCost);
+
   store.diary.unshift({
-    logId: `log-${Date.now()}`,
+    logId: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     recipeId: recipe.id,
     title: recipe.title,
     level: recipe.level,
     potsSaved: pots,
+    savedYuan,
     isFormula: Boolean(recipe.isFormula),
     dateLabel,
+    note: '',
   });
-  store.totalPotsSaved = (store.totalPotsSaved || 0) + pots;
   saveStore(store);
+  cookedRecentlyId = recipe.id;
   updateHeaderBadges();
-  playKitchenChime();
-  showToast(`🎉 打卡成功！本顿少洗了 ${pots} 口锅，好好享用热饭吧！`);
+  playKitchenChime('timer');
+  showToast(`打卡成功！本顿少洗 ${pots} 口锅、约省 ¥${savedYuan}，好好享用热饭吧！`);
+  checkNewBadges(prevBadges);
+  if (activeView === 'studio') renderActiveRecipe();
+  if (activeView === 'diary') renderDiaryView();
 }
 
 async function openRecipeCardModal() {
@@ -803,24 +1328,68 @@ async function openRecipeCardModal() {
   document.querySelectorAll('#posterThemeSwitch .serving-btn').forEach((b) => {
     b.classList.toggle('is-active', b.dataset.posterTheme === posterTheme);
   });
+
+  const modal = document.getElementById('cardModal');
+  modal.classList.add('is-open');
+  modal.setAttribute('aria-hidden', 'false');
+
+  // 检验剪贴板图片复制能力
+  const copyImgBtn = document.getElementById('copyCardImgBtn');
+  const canCopyImg = typeof ClipboardItem !== 'undefined' && Boolean(navigator.clipboard?.write);
+  copyImgBtn.style.display = canCopyImg ? 'inline-flex' : 'none';
+
   await refreshPosterPreview();
-  document.getElementById('cardModal').classList.add('is-open');
+}
+
+function closeRecipeCardModal() {
+  const modal = document.getElementById('cardModal');
+  modal.classList.remove('is-open');
+  modal.setAttribute('aria-hidden', 'true');
 }
 
 async function refreshPosterPreview() {
   const r = activeEntry.recipe;
+  const imgEl = document.getElementById('cardPreviewImg');
+  imgEl.style.opacity = '0.45';
+
   const scaledRecipe = {
     ...r,
     ingredientDetails: (r.ingredientDetails || []).map((l) => scaleIngredientLine(l, activeServings)),
+    sauceFormula: r.sauceFormula ? scaleIngredientLine(r.sauceFormula, activeServings) : '',
   };
-  const dataUrl = await renderRecipeCardPng(scaledRecipe, {
+
+  const { dataUrl, blob } = await renderRecipeCardAsset(scaledRecipe, {
     theme: posterTheme,
     servings: activeServings,
   });
-  document.getElementById('cardPreviewImg').src = dataUrl;
+  lastPosterBlob = blob;
+  imgEl.src = dataUrl;
+  imgEl.style.opacity = '1';
+
   const dl = document.getElementById('downloadCardLink');
   dl.href = dataUrl;
   dl.download = `一锅治愈所-${r.title.slice(0, 12)}.png`;
+}
+
+/* ==========================================================================
+   URL Hash 深度链接解析
+   ========================================================================== */
+function applyInitialHash() {
+  const rawHash = decodeURIComponent((window.location.hash || '').replace(/^#/, ''));
+  if (!rawHash) return false;
+  if (rawHash.startsWith('recipe=')) {
+    const id = rawHash.slice('recipe='.length);
+    const found = RECIPES.find((r) => r.id === id);
+    if (found) {
+      selectRecipeIntoStudio(found, { switchToStudio: true, updateHash: false });
+      return true;
+    }
+  }
+  if (['studio', 'catalog', 'sauces', 'diary'].includes(rawHash)) {
+    switchView(rawHash, { updateHash: false });
+    return rawHash !== 'studio';
+  }
+  return false;
 }
 
 /* ==========================================================================
@@ -833,15 +1402,51 @@ function bindEvents() {
   });
   document.getElementById('brandHomeBtn').addEventListener('click', () => switchView('studio'));
 
-  // 主题与雨夜白噪音
+  // 主题切换
   document.getElementById('themeToggleBtn').addEventListener('click', () => {
     applyTheme(store.theme === 'dark' ? 'light' : 'dark');
-    showToast(store.theme === 'dark' ? '已切换至深夜食堂暗色模式 🌙' : '已切换至瓷白小馆亮色模式 ☀️');
+    showToast(store.theme === 'dark' ? '已切换至深夜食堂暗色模式' : '已切换至瓷白小馆亮色模式');
   });
+
+  // 声音氛围浮层与控制
   document.getElementById('ambientSoundBtn').addEventListener('click', (e) => {
-    const playing = toggleKitchenAmbient();
-    e.currentTarget.classList.toggle('is-on', playing);
-    showToast(playing ? '🌧️ 已开启温柔雨夜下厨白噪音' : '已关闭下厨白噪音');
+    e.stopPropagation();
+    const isOpen = document.getElementById('ambientPopover').classList.contains('is-open');
+    setAmbientPopoverOpen(!isOpen);
+  });
+  document.getElementById('ambientMasterToggle').addEventListener('click', () => {
+    const status = getAmbientStatus();
+    if (status.playing) {
+      stopKitchenAmbient();
+      showToast('已暂停下厨白噪音');
+    } else {
+      startKitchenAmbient(store.ambientMode, store.ambientVolume);
+      const modeObj = AMBIENT_MODES.find((m) => m.id === store.ambientMode);
+      showToast(`已开启「${modeObj ? modeObj.label : '治愈白噪音'}」`);
+    }
+    renderAmbientPopover();
+  });
+  document.getElementById('ambientModeList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ambient-mode]');
+    if (!btn) return;
+    const mode = btn.dataset.ambientMode;
+    store.ambientMode = mode;
+    saveStore(store);
+    startKitchenAmbient(mode, store.ambientVolume);
+    const modeObj = AMBIENT_MODES.find((m) => m.id === mode);
+    showToast(`已切换至「${modeObj?.label || mode}」`);
+    renderAmbientPopover();
+  });
+  document.getElementById('ambientVolSlider').addEventListener('input', (e) => {
+    const vol = Number(e.target.value) / 100;
+    store.ambientVolume = vol;
+    saveStore(store);
+    setAmbientVolume(vol);
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.ambient-wrap')) {
+      setAmbientPopoverOpen(false);
+    }
   });
 
   // 1秒救命模式点击
@@ -858,8 +1463,9 @@ function bindEvents() {
     saveStore(store);
     renderRescueStrip();
     renderWorkbench();
-    runMatching();
-    showToast(`⚡ 已触发「${preset.title}」救命食谱！`);
+    runMatching({ syncHash: true });
+    scrollToRecipeOnCompact();
+    showToast(`已触发「${preset.title}」救命食谱！`);
   });
 
   // 左侧工作台交互
@@ -900,6 +1506,7 @@ function bindEvents() {
   document.getElementById('ingPool').addEventListener('click', (e) => {
     const chip = e.target.closest('[data-toggle-ing]');
     if (!chip) return;
+    activeRescueId = null;
     const item = chip.dataset.toggleIng;
     if (store.ingredients.includes(item)) {
       store.ingredients = store.ingredients.filter((i) => i !== item);
@@ -907,6 +1514,7 @@ function bindEvents() {
       store.ingredients.push(item);
     }
     saveStore(store);
+    renderRescueStrip();
     renderWorkbench();
     runMatching();
   });
@@ -914,10 +1522,12 @@ function bindEvents() {
   document.getElementById('selectedTray').addEventListener('click', (e) => {
     const chip = e.target.closest('[data-remove-ing]');
     if (!chip) return;
+    activeRescueId = null;
     const item = chip.dataset.removeIng;
     store.ingredients = store.ingredients.filter((i) => i !== item);
     store.customIngredients = store.customIngredients.filter((i) => i !== item);
     saveStore(store);
+    renderRescueStrip();
     renderWorkbench();
     runMatching();
   });
@@ -935,37 +1545,75 @@ function bindEvents() {
   document.getElementById('customIngForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const input = document.getElementById('customIngInput');
-    const items = input.value
+    const rawItems = input.value
       .split(/[,，、\s]+/)
       .map((s) => s.trim())
       .filter(Boolean);
-    if (!items.length) return;
-    items.forEach((it) => {
-      if (!store.ingredients.includes(it)) store.ingredients.push(it);
-      if (!store.customIngredients.includes(it)) store.customIngredients.push(it);
+    if (!rawItems.length) return;
+
+    activeRescueId = null;
+    const mappedNotes = [];
+    const addedLabels = [];
+
+    rawItems.forEach((raw) => {
+      const res = resolveIngredientInput(raw);
+      if (!res.canonical) return;
+      if (!store.ingredients.includes(res.canonical)) {
+        store.ingredients.push(res.canonical);
+      }
+      if (!res.isCatalog && !store.customIngredients.includes(res.canonical)) {
+        store.customIngredients.push(res.canonical);
+      }
+      if (res.mapped && res.original !== res.canonical) {
+        mappedNotes.push(`「${res.original}」→「${res.canonical}」`);
+      } else {
+        addedLabels.push(res.canonical);
+      }
     });
+
     input.value = '';
     saveStore(store);
+    renderRescueStrip();
     renderWorkbench();
     runMatching();
-    showToast(`已加入冰箱边角料：${items.join('、')}`);
+
+    if (mappedNotes.length > 0) {
+      showToast(`已智能识别 ${mappedNotes.join('、')}`);
+    } else if (addedLabels.length > 0) {
+      showToast(`已加入冰箱残菜：${addedLabels.join('、')}`);
+    }
   });
 
   document.getElementById('matchNowBtn').addEventListener('click', () => {
-    runMatching();
+    runMatching({ syncHash: true });
     document.getElementById('recipeStage').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   document.getElementById('forceFormulaBtn').addEventListener('click', () => {
     runMatching({ forceFormula: true });
-    showToast('🧪 已为你即时生成专属「边角料万能公式」！');
+    scrollToRecipeOnCompact();
+    showToast('已为你即时合成专属「边角料万能公式」！');
   });
 
   document.getElementById('randomRescueBtn').addEventListener('click', () => {
-    const pool = RECIPES.filter((r) => r.level <= store.level);
+    const curId = activeEntry?.recipe?.id;
+    const within = RECIPES.filter((r) => r.level <= store.level);
+    const nonRepeat = within.filter((r) => r.id !== curId);
+    const pool = nonRepeat.length > 0 ? nonRepeat : within;
     const picked = pool[Math.floor(Math.random() * pool.length)] || RECIPES[0];
-    selectRecipeIntoStudio(picked);
-    showToast(`🎲 随机盲选救命：今晚就吃「${picked.title}」！`);
+    selectRecipeIntoStudio(picked, { switchToStudio: false, updateHash: true });
+    scrollToRecipeOnCompact();
+    showToast(`随机盲选救命：今晚就吃「${picked.title}」！`);
+  });
+
+  // 高一档推荐点击
+  document.getElementById('acceptHigherLevelBtn').addEventListener('click', (e) => {
+    const id = e.currentTarget.dataset.higherRecipeId;
+    const r = RECIPES.find((x) => x.id === id);
+    if (r) {
+      selectRecipeIntoStudio(r, { switchToStudio: false, updateHash: true });
+      showToast(`已切换至「${r.title}」（Lv.${r.level}）`);
+    }
   });
 
   // 主推食谱卡片内事件委托
@@ -979,31 +1627,38 @@ function bindEvents() {
       return;
     }
     if (e.target.closest('#enterFocusCookBtn')) {
-      openFocusCookMode(0);
+      openFocusCookMode(null);
       return;
     }
     if (e.target.closest('#markCookedBtn')) {
       recordCookedMeal(activeEntry.recipe);
       return;
     }
+    if (e.target.closest('#copyMissingBtn')) {
+      const miss = activeEntry.missingCore || [];
+      const text = `🛒 【${activeEntry.recipe.title}】缺料采购清单（${activeServings}人食）：\n` +
+        miss
+          .map((ing) => {
+            const swaps = INGREDIENT_SWAPS[ing];
+            return `• ${ing}${swaps ? `（也可用 ${swaps.slice(0, 2).join('/')} 替代）` : ''}`;
+          })
+          .join('\n');
+      copyText(text, '已复制缺料清单与平替建议！');
+      return;
+    }
     const srvBtn = e.target.closest('[data-servings]');
     if (srvBtn) {
       activeServings = Number(srvBtn.dataset.servings) || 1;
+      store.servings = activeServings;
+      saveStore(store);
       renderActiveRecipe();
       return;
     }
     const swapBtn = e.target.closest('[data-swap-ing]');
     if (swapBtn) {
       const ing = swapBtn.dataset.swapIng;
-      const swaps = INGREDIENT_SWAPS[ing];
-      const box = document.getElementById('swapHintBox');
-      if (swaps) {
-        box.classList.add('is-visible');
-        box.textContent = `🔄 家里没有「${ing}」？可以直接用：${swaps.join(' / ')} 代替，一样超好吃！`;
-      } else {
-        box.classList.add('is-visible');
-        box.textContent = `💡 没有「${ing}」可以直接省略，或点左侧「🧪 边角料万能公式」按现有食材重排！`;
-      }
+      activeSwapIng = activeSwapIng === ing ? null : ing;
+      renderActiveRecipe();
       return;
     }
     const stepBtn = e.target.closest('[data-toggle-step]');
@@ -1021,15 +1676,25 @@ function bindEvents() {
     }
   });
 
-  // 备选卡片点击
+  // 备选卡片点击（切换后同步刷新备选网格，绝不出现自重复）
   document.getElementById('altGrid').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pick-alt]');
     if (!btn || !currentMatchBundle) return;
-    const found = currentMatchBundle.alternatives.find((a) => a.recipe.id === btn.dataset.pickAlt);
+    const targetId = btn.dataset.pickAlt;
+    const pool = [
+      currentMatchBundle.formulaEntry,
+      ...(currentMatchBundle.candidatePool || []),
+      ...(currentMatchBundle.alternatives || []),
+    ].filter(Boolean);
+    const found = pool.find((a) => a.recipe.id === targetId);
     if (found) {
       activeEntry = found;
       checkedSteps.clear();
+      activeSwapIng = null;
+      cookedRecentlyId = null;
       renderActiveRecipe();
+      renderAlternatives();
+      if (!found.recipe.isFormula) syncUrlHash(`recipe=${found.recipe.id}`);
       document.getElementById('recipeStage').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   });
@@ -1044,6 +1709,12 @@ function bindEvents() {
     renderCatalog();
   });
   document.getElementById('catalogLevelFilters').addEventListener('click', (e) => {
+    const favToggle = e.target.closest('[data-cat-only-fav]');
+    if (favToggle) {
+      catalogFilters.onlyFav = !catalogFilters.onlyFav;
+      renderCatalog();
+      return;
+    }
     const b = e.target.closest('[data-cat-level]');
     if (!b) return;
     catalogFilters.level = b.dataset.catLevel;
@@ -1055,7 +1726,33 @@ function bindEvents() {
     catalogFilters.mood = b.dataset.catMood;
     renderCatalog();
   });
+
+  const resetCatalogFilters = () => {
+    catalogFilters.keyword = '';
+    catalogFilters.level = 'all';
+    catalogFilters.mood = 'all';
+    catalogFilters.onlyFav = false;
+    document.getElementById('catalogSearchInput').value = '';
+    renderCatalog();
+  };
+  document.getElementById('catalogResetBtn').addEventListener('click', resetCatalogFilters);
+
   document.getElementById('catalogGrid').addEventListener('click', (e) => {
+    if (e.target.closest('[data-reset-catalog]')) {
+      resetCatalogFilters();
+      return;
+    }
+    if (e.target.closest('[data-go-formula]')) {
+      switchView('studio');
+      runMatching({ forceFormula: true });
+      return;
+    }
+    const favBtn = e.target.closest('[data-toggle-cat-fav]');
+    if (favBtn) {
+      const r = RECIPES.find((x) => x.id === favBtn.dataset.toggleCatFav);
+      if (r) toggleFavorite(r);
+      return;
+    }
     const el = e.target.closest('[data-open-recipe]');
     if (!el) return;
     const r = RECIPES.find((x) => x.id === el.dataset.openRecipe);
@@ -1073,16 +1770,19 @@ function bindEvents() {
     renderSauceLab();
   });
   document.getElementById('sauceGrid').addEventListener('click', (e) => {
+    const openRec = e.target.closest('[data-open-sauce-recipe]');
+    if (openRec) {
+      const r = RECIPES.find((x) => x.id === openRec.dataset.openSauceRecipe);
+      if (r) selectRecipeIntoStudio(r);
+      return;
+    }
     const b = e.target.closest('[data-copy-sauce]');
     if (!b) return;
     const s = SAUCE_LAB_FORMULAS.find((x) => x.id === b.dataset.copySauce);
     if (!s) return;
-    const fmt = (n) => {
-      const v = Math.round(n * sauceMultiplier * 10) / 10;
-      return Number.isInteger(v) ? String(v) : String(v);
-    };
-    const text = `🧪 【${s.name}（${sauceMultiplier}人份）】\n` +
-      s.items.map((it) => `• ${it.name}：${fmt(it.amount)} ${it.unit}`).join('\n') +
+    const text =
+      `🧪 【${s.name}（${sauceMultiplier}人份）】\n` +
+      s.items.map((it) => `• ${it.name}：${formatScaledNumber(it.amount, sauceMultiplier)} ${it.unit}`).join('\n') +
       `\n💡 贴士：${s.tip}`;
     copyText(text, `已复制「${s.name}」${sauceMultiplier}人份配比！`);
   });
@@ -1101,16 +1801,61 @@ function bindEvents() {
       saveStore(store);
       updateHeaderBadges();
       renderDiaryView();
+      renderActiveRecipe();
+      showToast('已移出私房收藏');
     }
   });
+
   document.getElementById('cookedHistoryList').addEventListener('click', (e) => {
+    if (e.target.closest('#toggleDiaryAllBtn')) {
+      diaryShowAll = !diaryShowAll;
+      renderDiaryView();
+      return;
+    }
+    const reopenBtn = e.target.closest('[data-reopen-diary]');
+    if (reopenBtn) {
+      const rid = reopenBtn.dataset.reopenDiary;
+      const found =
+        RECIPES.find((r) => r.id === rid) || store.favorites.find((f) => f.id === rid);
+      if (found) selectRecipeIntoStudio(found);
+      return;
+    }
+    const editBtn = e.target.closest('[data-edit-note]');
+    if (editBtn) {
+      const id = editBtn.dataset.editNote;
+      editingNoteLogId = editingNoteLogId === id ? null : id;
+      renderDiaryView();
+      return;
+    }
+    if (e.target.closest('[data-cancel-note]')) {
+      editingNoteLogId = null;
+      renderDiaryView();
+      return;
+    }
     const del = e.target.closest('[data-delete-diary]');
     if (!del) return;
     store.diary = store.diary.filter((d) => d.logId !== del.dataset.deleteDiary);
-    store.totalPotsSaved = store.diary.reduce((acc, d) => acc + (d.potsSaved || 1), 0);
+    if (editingNoteLogId === del.dataset.deleteDiary) editingNoteLogId = null;
     saveStore(store);
     updateHeaderBadges();
     renderDiaryView();
+    showToast('已移除该条食记');
+  });
+
+  document.getElementById('cookedHistoryList').addEventListener('submit', (e) => {
+    const form = e.target.closest('[data-save-note-form]');
+    if (!form) return;
+    e.preventDefault();
+    const logId = form.dataset.saveNoteForm;
+    const noteText = (form.elements.note?.value || '').trim();
+    const entry = store.diary.find((d) => d.logId === logId);
+    if (entry) {
+      entry.note = noteText;
+      saveStore(store);
+      editingNoteLogId = null;
+      renderDiaryView();
+      showToast(noteText ? '已保存这道菜的调味心得' : '已清空心得');
+    }
   });
 
   // 备份导出与导入
@@ -1122,7 +1867,7 @@ function bindEvents() {
     a.download = `一锅治愈所-食记备份-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('💾 已导出治愈食记与收藏备份');
+    showToast('已导出治愈食记与收藏备份');
   });
   const importInput = document.getElementById('importKitchenFile');
   document.getElementById('importKitchenBtn').addEventListener('click', () => importInput.click());
@@ -1131,12 +1876,14 @@ function bindEvents() {
     if (!file) return;
     try {
       store = parseKitchenBackup(await file.text());
+      activeServings = store.servings || 1;
       saveStore(store);
       applyTheme(store.theme);
       updateHeaderBadges();
       renderWorkbench();
+      runMatching();
       renderDiaryView();
-      showToast('📂 备份恢复成功！');
+      showToast('备份恢复成功！');
     } catch {
       showToast('备份文件格式不正确');
     } finally {
@@ -1146,11 +1893,30 @@ function bindEvents() {
 
   // 专注下厨全屏层事件
   document.getElementById('closeCookOverlayBtn').addEventListener('click', closeFocusCookMode);
+  document.getElementById('cookToggleIngBtn').addEventListener('click', () => {
+    cookState.ingDrawerOpen = !cookState.ingDrawerOpen;
+    renderCookIngredientsDrawer();
+  });
+  document.getElementById('cookProgressDots').addEventListener('click', (e) => {
+    const dot = e.target.closest('[data-jump-step]');
+    if (!dot) return;
+    cookState.stepIndex = Number(dot.dataset.jumpStep) || 0;
+    renderFocusCookStep();
+  });
   document.getElementById('cookVoiceBtn').addEventListener('click', () => {
+    if (isSpeechActive()) {
+      stopSpeech();
+      updateVoiceBtnState();
+      return;
+    }
     const step = activeEntry?.recipe?.steps?.[cookState.stepIndex];
     if (!step) return;
-    const ok = speakStepText(`第${cookState.stepIndex + 1}步，${step.text}`);
-    showToast(ok ? '🔊 正在语音播报当前步骤…' : '当前浏览器不支持语音播报');
+    const ok = speakStepText(`第${cookState.stepIndex + 1}步，${step.text}`, {
+      onStart: updateVoiceBtnState,
+      onEnd: updateVoiceBtnState,
+    });
+    updateVoiceBtnState();
+    showToast(ok ? '正在语音播报当前步骤…' : '当前浏览器不支持语音播报');
   });
   document.getElementById('cookPrevStepBtn').addEventListener('click', () => {
     if (cookState.stepIndex > 0) {
@@ -1164,7 +1930,6 @@ function bindEvents() {
     if (cookState.stepIndex >= r.steps.length - 1) {
       recordCookedMeal(r);
       closeFocusCookMode();
-      renderActiveRecipe();
     } else {
       cookState.stepIndex += 1;
       renderFocusCookStep();
@@ -1174,25 +1939,39 @@ function bindEvents() {
   document.getElementById('cookTimerResetBtn').addEventListener('click', () => {
     stopTimer();
     cookState.remainingSeconds = cookState.totalSeconds;
+    cookState.finished = false;
     updateTimerDisplay();
   });
   document.getElementById('cookChimeTestBtn').addEventListener('click', () => {
-    playKitchenChime();
-    showToast('🔔 温和风铃提示音');
+    playKitchenChime('timer');
+    showToast('温和风铃提示音');
   });
   document.querySelectorAll('[data-timer-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const m = Number(btn.dataset.timerPreset);
-      setTimerMinutes(m, `快捷 ${m} 分钟`);
+      setTimerSeconds(m * 60, `快捷 ${m} 分钟`);
+    });
+  });
+  document.querySelectorAll('[data-timer-nudge]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      nudgeTimerSeconds(Number(btn.dataset.timerNudge) || 0);
     });
   });
 
-  // PNG 菜谱卡弹窗事件
-  document.getElementById('closeCardModalBtn').addEventListener('click', () => {
-    document.getElementById('cardModal').classList.remove('is-open');
+  // 页面切回前台时，如仍在专注下厨模式则自动重新申请防息屏锁
+  document.addEventListener('visibilitychange', () => {
+    if (
+      document.visibilityState === 'visible' &&
+      document.getElementById('cookOverlay').classList.contains('is-open')
+    ) {
+      acquireWakeLock();
+    }
   });
+
+  // PNG 菜谱卡弹窗事件
+  document.getElementById('closeCardModalBtn').addEventListener('click', closeRecipeCardModal);
   document.getElementById('cardModal').addEventListener('click', (e) => {
-    if (e.target.id === 'cardModal') e.target.classList.remove('is-open');
+    if (e.target.id === 'cardModal') closeRecipeCardModal();
   });
   document.getElementById('posterThemeSwitch').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-poster-theme]');
@@ -1203,31 +1982,89 @@ function bindEvents() {
     });
     await refreshPosterPreview();
   });
+  document.getElementById('copyCardImgBtn').addEventListener('click', async () => {
+    if (!lastPosterBlob || typeof ClipboardItem === 'undefined') {
+      showToast('当前浏览器不支持直接复制图片，请点「下载高清 PNG」');
+      return;
+    }
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': lastPosterBlob })]);
+      showToast('高清菜谱卡图片已复制到剪贴板！');
+    } catch {
+      showToast('复制图片被浏览器拦截，请点击「下载高清 PNG」');
+    }
+  });
   document.getElementById('copyRecipeTextBtn').addEventListener('click', () => {
     const r = activeEntry.recipe;
+    const scaledSauce = r.sauceFormula ? scaleIngredientLine(r.sauceFormula, activeServings) : '';
     const text = [
       `🍲 【一锅治愈所】${r.title}`,
-      `Lv.${r.level} · ${r.dishCost} · ⏱ ${r.prepMinutes} 分钟 · ${activeServings} 人食`,
+      `Lv.${r.level} · ${r.dishCost} · ${r.prepMinutes} 分钟 · ${activeServings} 人食`,
       `“${r.healingQuote}”`,
       '',
       '🥬 食材：',
       ...(r.ingredientDetails || []).map((l) => `• ${scaleIngredientLine(l, activeServings)}`),
-      r.sauceFormula ? `\n🧪 酱汁：${r.sauceFormula}` : '',
+      scaledSauce ? `\n🧪 酱汁：${scaledSauce}` : '',
       '\n🍳 步骤：',
       ...(r.steps || []).map((st, i) => `${i + 1}. ${st.text}`),
-    ].join('\n');
-    copyText(text, '已复制完整纯文本食谱 📋');
+    ]
+      .filter((line) => line !== undefined)
+      .join('\n');
+    copyText(text, '已复制完整纯文本食谱！');
   });
 
-  // 全局快捷键：Esc 关闭弹窗/下厨层，/ 或 Cmd+K 跳去搜索菜谱库
+  // URL Hash 变化同步
+  window.addEventListener('hashchange', () => {
+    applyInitialHash();
+  });
+
+  // 全局与专注下厨快捷键
   document.addEventListener('keydown', (e) => {
+    const cookOpen = document.getElementById('cookOverlay').classList.contains('is-open');
+    const cardOpen = document.getElementById('cardModal').classList.contains('is-open');
+
     if (e.key === 'Escape') {
-      document.getElementById('cardModal').classList.remove('is-open');
-      if (document.getElementById('cookOverlay').classList.contains('is-open')) {
-        closeFocusCookMode();
+      setAmbientPopoverOpen(false);
+      if (cardOpen) closeRecipeCardModal();
+      if (cookOpen) closeFocusCookMode();
+      return;
+    }
+
+    if (cookOpen) {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (cookState.stepIndex > 0) {
+          cookState.stepIndex -= 1;
+          renderFocusCookStep();
+        }
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        document.getElementById('cookNextStepBtn').click();
+        return;
+      }
+      if (e.key === ' ' && tag !== 'BUTTON') {
+        e.preventDefault();
+        toggleTimer();
+        return;
+      }
+      if (e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        document.getElementById('cookVoiceBtn').click();
+        return;
+      }
+      if (e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        cookState.ingDrawerOpen = !cookState.ingDrawerOpen;
+        renderCookIngredientsDrawer();
+        return;
       }
       return;
     }
+
     const tag = document.activeElement?.tagName;
     if (
       (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') ||
@@ -1243,10 +2080,12 @@ function bindEvents() {
 function init() {
   applyTheme(store.theme);
   updateHeaderBadges();
+  renderAmbientPopover();
   renderRescueStrip();
   renderWorkbench();
   runMatching();
   bindEvents();
+  applyInitialHash();
 }
 
 init();

@@ -1,18 +1,20 @@
 /* ==========================================================================
-   一锅治愈所 · Lazy Mood Kitchen v3.0 设计令牌
+   一锅治愈所 · Lazy Mood Kitchen v3.5 设计令牌
    - 瓷白小馆（默认亮色：纯瓷白 × 冷灰石纹 × 番茄珊瑚红 × 罗勒薄荷绿，零淡黄）
-   - 深夜食堂（一键暗色：铸铁炭黑 × 暖灶珊瑚橙 × 柔光薄荷绿）
+   - 深夜食堂（一键暗色：铸铁炭黑 × 暖灶珊瑚橙 × 高对比罗勒绿）
    ========================================================================== */
 
 :root {
-  --bg-page: #f5f7fa;
+  --bg-page: #f4f6f9;
+  --bg-ambient: radial-gradient(1100px 420px at 14% -8%, rgba(232, 74, 54, 0.055), transparent 62%),
+    radial-gradient(900px 380px at 88% -6%, rgba(5, 150, 105, 0.05), transparent 60%);
   --bg-surface: #ffffff;
   --bg-subtle: #edf1f5;
   --bg-hover: #e5ebf1;
 
   --text-primary: #111827;
   --text-secondary: #374151;
-  --text-muted: #6b7280;
+  --text-muted: #64748b;
 
   --accent: #e84a36;
   --accent-hover: #cf3a27;
@@ -21,21 +23,28 @@
 
   --mint: #059669;
   --mint-bright: #10b981;
+  --mint-btn-bg: #059669;
+  --mint-btn-hover: #047857;
   --mint-soft: #dcfce7;
   --mint-border: #a7f3d0;
 
   --sky: #0284c7;
   --sky-soft: #e0f2fe;
+  --sky-border: rgba(2, 132, 199, 0.24);
+
+  --glass-bg: rgba(255, 255, 255, 0.92);
+  --glass-text: #111827;
+  --glass-border: rgba(255, 255, 255, 0.72);
 
   --border-light: #e5eaf0;
-  --border-strong: #cfd8e3;
+  --border-strong: #cbd5e1;
 
-  --shadow-sm: 0 2px 10px rgba(17, 24, 39, 0.045);
-  --shadow-md: 0 12px 30px rgba(17, 24, 39, 0.08);
-  --shadow-lg: 0 24px 60px rgba(17, 24, 39, 0.16);
+  --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.045);
+  --shadow-md: 0 12px 30px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 24px 60px rgba(15, 23, 42, 0.16);
 
   --header-bg: rgba(255, 255, 255, 0.90);
-  --overlay-bg: rgba(15, 23, 42, 0.56);
+  --overlay-bg: rgba(15, 23, 42, 0.58);
 
   --radius-sm: 10px;
   --radius-md: 16px;
@@ -43,15 +52,18 @@
   --radius-pill: 999px;
 
   --font-sans: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-serif: "Noto Serif SC", "Songti SC", Georgia, serif;
   --container-max: 1260px;
   --ease: 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-theme="dark"] {
-  --bg-page: #101318;
-  --bg-surface: #181d25;
-  --bg-subtle: #222834;
-  --bg-hover: #2b3242;
+  --bg-page: #0f1217;
+  --bg-ambient: radial-gradient(1000px 420px at 18% -10%, rgba(251, 107, 82, 0.085), transparent 62%),
+    radial-gradient(900px 380px at 88% -8%, rgba(52, 211, 153, 0.055), transparent 60%);
+  --bg-surface: #171c24;
+  --bg-subtle: #212734;
+  --bg-hover: #2a3242;
 
   --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
@@ -60,23 +72,30 @@
   --accent: #fb6b52;
   --accent-hover: #ff7e67;
   --accent-soft: rgba(251, 107, 82, 0.16);
-  --accent-border: rgba(251, 107, 82, 0.36);
+  --accent-border: rgba(251, 107, 82, 0.38);
 
   --mint: #34d399;
   --mint-bright: #10b981;
-  --mint-soft: rgba(52, 211, 153, 0.15);
-  --mint-border: rgba(52, 211, 153, 0.35);
+  --mint-btn-bg: #059669;
+  --mint-btn-hover: #047857;
+  --mint-soft: rgba(52, 211, 153, 0.14);
+  --mint-border: rgba(52, 211, 153, 0.34);
 
   --sky: #38bdf8;
-  --sky-soft: rgba(56, 189, 248, 0.15);
+  --sky-soft: rgba(56, 189, 248, 0.14);
+  --sky-border: rgba(56, 189, 248, 0.32);
 
-  --border-light: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --glass-bg: rgba(15, 20, 28, 0.78);
+  --glass-text: #f8fafc;
+  --glass-border: rgba(255, 255, 255, 0.16);
 
-  --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.38);
-  --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.56);
+  --border-light: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.18);
 
-  --header-bg: rgba(16, 19, 24, 0.88);
-  --overlay-bg: rgba(0, 0, 0, 0.72);
+  --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.58);
+
+  --header-bg: rgba(15, 18, 23, 0.88);
+  --overlay-bg: rgba(0, 0, 0, 0.76);
 }

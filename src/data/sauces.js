@@ -6,6 +6,7 @@ export const QUICK_RESCUE_PRESETS = [
   {
     id: 'microwave-5min',
     icon: '⚡',
+    svgIcon: 'bolt',
     title: '累瘫 · 5分钟免开火',
     desc: '微波炉 / 开水焖，只洗1只碗',
     level: 1,
@@ -15,6 +16,7 @@ export const QUICK_RESCUE_PRESETS = [
   {
     id: 'rainy-soup',
     icon: '🌧️',
+    svgIcon: 'rain',
     title: '下雨想喝滚烫热汤',
     desc: '一锅连汤带肉暖到指尖',
     level: 2,
@@ -24,6 +26,7 @@ export const QUICK_RESCUE_PRESETS = [
   {
     id: 'clear-rice',
     icon: '🍚',
+    svgIcon: 'bowl',
     title: '拯救昨晚隔夜冷饭',
     desc: '焗饭 / 焖饭 / 灵魂拌饭',
     level: 2,
@@ -33,6 +36,7 @@ export const QUICK_RESCUE_PRESETS = [
   {
     id: 'midnight-carb',
     icon: '🌙',
+    svgIcon: 'moon',
     title: '深夜放纵重口碳水',
     desc: '芝士 / 辣酱 / 脆底解压',
     level: 2,
@@ -42,6 +46,7 @@ export const QUICK_RESCUE_PRESETS = [
   {
     id: 'crispy-crunch',
     icon: '🥟',
+    svgIcon: 'flame',
     title: '想听咔嚓酥脆声音',
     desc: '10分钟不粘锅脆香解压',
     level: 3,
@@ -51,6 +56,7 @@ export const QUICK_RESCUE_PRESETS = [
   {
     id: 'fresh-light',
     icon: '🥗',
+    svgIcon: 'leaf',
     title: '清爽解腻轻负担',
     desc: '少油脆嫩，吃完不愧疚',
     level: 1,
@@ -67,6 +73,7 @@ export const SAUCE_LAB_FORMULAS = [
     mood: '咸甜焦香 · 零失手',
     heat: '不辣',
     bestFor: '肥牛、鸡胸、豆腐、口蘑、一切隔夜菜一锅焖',
+    relatedRecipeIds: ['crispy-skin-chicken-teriyaki', 'onion-beef-rice-bowl', 'rice-cooker-tomato-rice'],
     items: [
       { name: '生抽', amount: 2, unit: '勺' },
       { name: '蚝油', amount: 1, unit: '勺' },
@@ -83,6 +90,7 @@ export const SAUCE_LAB_FORMULAS = [
     mood: '醇厚酸辣 · 一秒开胃',
     heat: '微辣',
     bestFor: '龙口粉丝、挂面、黄瓜、水煮娃娃菜与肥牛',
+    relatedRecipeIds: ['sesame-cold-noodle-bowl', 'hot-sour-dumpling-soup', 'one-pot-scallion-soy-noodles'],
     items: [
       { name: '纯芝麻酱', amount: 2, unit: '勺' },
       { name: '温开水（分次澥开）', amount: 2.5, unit: '勺' },
@@ -100,6 +108,7 @@ export const SAUCE_LAB_FORMULAS = [
     mood: '酸甜暖胃 · 喝到见底',
     heat: '不辣',
     bestFor: '肥牛卷、嫩豆腐、冻饺子、面条、娃娃菜',
+    relatedRecipeIds: ['one-pot-tomato-beef-noodles', 'golden-tomato-shrimp-tofu-pot', 'microwave-cheese-baked-rice'],
     items: [
       { name: '番茄酱', amount: 2, unit: '勺' },
       { name: '熟透大番茄（切丁）', amount: 1, unit: '个' },
@@ -116,6 +125,7 @@ export const SAUCE_LAB_FORMULAS = [
     mood: '甜辣过瘾 · 深夜碳水',
     heat: '中辣',
     bestFor: '方便面、年糕、芝士片、午餐肉、包菜',
+    relatedRecipeIds: ['korean-spicy-cheese-ramen', 'sweet-spicy-rice-cake-pot'],
     items: [
       { name: '韩式辣酱', amount: 1.5, unit: '勺' },
       { name: '番茄酱', amount: 1, unit: '勺' },
@@ -132,6 +142,7 @@ export const SAUCE_LAB_FORMULAS = [
     mood: '清新解腻 · 低卡轻负担',
     heat: '微辣',
     bestFor: '白灼虾仁、嫩豆腐、拍黄瓜、鸡胸肉丝、粉丝',
+    relatedRecipeIds: ['smashed-cucumber-tofu-salad', 'crispy-tofu-skin-rolls', 'thai-basil-minced-pork-rice'],
     items: [
       { name: '生抽', amount: 2, unit: '勺' },
       { name: '米醋或青柠汁', amount: 2, unit: '勺' },
@@ -148,6 +159,7 @@ export const SAUCE_LAB_FORMULAS = [
     mood: '绵密治愈 · 西餐平替',
     heat: '不辣',
     bestFor: '培根、口蘑、虾仁、玉米粒、意面、隔夜米饭',
+    relatedRecipeIds: ['creamy-mushroom-bacon-pasta', 'garlic-butter-shrimp-cabbage', 'sweet-potato-cheese-skillet'],
     items: [
       { name: '纯牛奶', amount: 150, unit: 'ml' },
       { name: '芝士片', amount: 1, unit: '片' },

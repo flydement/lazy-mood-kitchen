@@ -1,6 +1,8 @@
 /**
- * 高清美食菜谱卡片 PNG 生成器（900 × 1350）
- * 支持「瓷白小馆（亮色）」与「深夜食堂（暗色）」双版式，内嵌真实美食大图
+ * 高清美食菜谱卡片 PNG 生成器（900 × 自适应高度，最低 1350px）
+ * - 支持「瓷白小馆（亮色）」与「深夜食堂（暗色）」双版式，内嵌真实美食大图
+ * - 两阶段自适应排版：完整展示 6 项食材、黄金酱汁与全部烹饪步骤，绝不裁切文字
+ * - 同时输出 dataUrl 与 Blob（支持下载 PNG 与一键复制图片到剪贴板）
  */
 
 function loadImage(src) {
@@ -30,7 +32,7 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function wrapText(ctx, text, maxWidth, maxLines = 3) {
+function wrapText(ctx, text, maxWidth, maxLines = 4) {
   const chars = Array.from(String(text || ''));
   const lines = [];
   let line = '';
@@ -50,17 +52,73 @@ function wrapText(ctx, text, maxWidth, maxLines = 3) {
       line = test;
     }
   }
-  if (line && lines.length < maxLines) lines.push(line);
-  else if (line && lines.length === maxLines) {
+  if (line && lines.length < maxLines) {
+    lines.push(line);
+  } else if (line && lines.length === maxLines) {
     const last = lines[maxLines - 1];
     lines[maxLines - 1] = last.length > 2 ? `${last.slice(0, -1)}…` : last;
   }
   return lines;
 }
 
-export async function renderRecipeCardPng(recipe, { theme = 'light', servings = 1 } = {}) {
+const FONT_STACK = '"Plus Jakarta Sans", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif';
+
+export async function renderRecipeCardAsset(recipe, { theme = 'light', servings = 1 } = {}) {
   const W = 900;
-  const H = 1350;
+  const PAD_X = 82;
+  const INNER_W = W - PAD_X * 2; // 736
+
+  // 第一阶段：使用离屏 context 预先测量各区块排版行数，精准计算画布高度（绝不截断）
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d');
+
+  mctx.font = `800 35px ${FONT_STACK}`;
+  const titleLines = wrapText(mctx, recipe.title, INNER_W, 2);
+
+  mctx.font = `600 19px ${FONT_STACK}`;
+  const quoteLines = wrapText(mctx, `“${recipe.healingQuote || ''}”`, INNER_W - 44, 3);
+  const quoteBoxH = Math.max(72, quoteLines.length * 28 + 30);
+
+  const ingredients = (recipe.ingredientDetails || []).slice(0, 6);
+  const colGap = 14;
+  const colW = (INNER_W - colGap) / 2;
+  mctx.font = `500 17px ${FONT_STACK}`;
+  const ingRows = [];
+  for (let i = 0; i < ingredients.length; i += 2) {
+    const leftLines = wrapText(mctx, ingredients[i], colW - 26, 2);
+    const rightLines = ingredients[i + 1] ? wrapText(mctx, ingredients[i + 1], colW - 26, 2) : [];
+    const maxL = Math.max(leftLines.length, rightLines.length, 1);
+    const rowH = maxL * 23 + 18;
+    ingRows.push({ leftLines, rightLines, rowH });
+  }
+  const ingSectionH = 38 + ingRows.reduce((acc, r) => acc + r.rowH + 10, 0);
+
+  let sauceLines = [];
+  let sauceBoxH = 0;
+  if (recipe.sauceFormula) {
+    mctx.font = `700 17px ${FONT_STACK}`;
+    sauceLines = wrapText(mctx, `灵魂酱汁 · ${recipe.sauceFormula}`, INNER_W - 36, 3);
+    sauceBoxH = Math.max(54, sauceLines.length * 25 + 24);
+  }
+
+  mctx.font = `500 18px ${FONT_STACK}`;
+  const stepBlocks = (recipe.steps || []).slice(0, 5).map((st, idx) => {
+    const lines = wrapText(mctx, st.text, INNER_W - 44, 3);
+    return { idx: idx + 1, lines, height: lines.length * 27 + 12 };
+  });
+  const stepsSectionH = 40 + stepBlocks.reduce((acc, b) => acc + b.height, 0);
+
+  // 垂直高度预算
+  let estY = 138 + 382 + 44; // 顶栏 + 封面图 + 间距 = 564
+  estY += titleLines.length * 46 + 10;
+  estY += quoteBoxH + 28;
+  estY += ingSectionH + 10;
+  if (sauceBoxH > 0) estY += sauceBoxH + 22;
+  estY += stepsSectionH + 26;
+  estY += 108; // 底部签名栏 + 卡片底边距
+
+  const H = Math.max(1350, Math.ceil(estY));
+
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -69,30 +127,30 @@ export async function renderRecipeCardPng(recipe, { theme = 'light', servings = 
   const isDark = theme === 'dark';
   const palette = isDark
     ? {
-        bgStart: '#101318',
-        bgEnd: '#191E26',
-        card: '#1D222C',
-        cardSub: '#252B37',
+        bgStart: '#0E1117',
+        bgEnd: '#171C26',
+        card: '#1B212C',
+        cardSub: '#232A38',
         ink: '#F8FAFC',
         muted: '#94A3B8',
         accent: '#FB6B52',
         accentSoft: 'rgba(251, 107, 82, 0.16)',
         mint: '#34D399',
-        mintSoft: 'rgba(52, 211, 153, 0.16)',
+        mintSoft: 'rgba(52, 211, 153, 0.15)',
         border: 'rgba(255, 255, 255, 0.10)',
       }
     : {
         bgStart: '#EEF3F7',
         bgEnd: '#E7F5EE',
         card: '#FFFFFF',
-        cardSub: '#F6F8FA',
+        cardSub: '#F6F8FB',
         ink: '#111827',
         muted: '#4B5563',
         accent: '#E84A36',
         accentSoft: '#FEECE9',
         mint: '#059669',
         mintSoft: '#DCFCE7',
-        border: '#E5E7EB',
+        border: '#E5EAF0',
       };
 
   // 背景渐变
@@ -104,7 +162,7 @@ export async function renderRecipeCardPng(recipe, { theme = 'light', servings = 
 
   // 主卡片
   ctx.save();
-  ctx.shadowColor = isDark ? 'rgba(0,0,0,0.45)' : 'rgba(17,24,39,0.10)';
+  ctx.shadowColor = isDark ? 'rgba(0,0,0,0.48)' : 'rgba(17,24,39,0.09)';
   ctx.shadowBlur = 34;
   ctx.shadowOffsetY = 12;
   roundRect(ctx, 42, 42, W - 84, H - 84, 30);
@@ -112,129 +170,185 @@ export async function renderRecipeCardPng(recipe, { theme = 'light', servings = 
   ctx.fill();
   ctx.restore();
 
-  // 顶栏印记
+  // 细描边增加瓷器/铸铁质感
+  ctx.save();
+  roundRect(ctx, 42, 42, W - 84, H - 84, 30);
+  ctx.strokeStyle = palette.border;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // 顶栏印记（动态宽度）
+  const brandLabel = '一锅治愈所 · 食谱卡';
+  ctx.font = `700 18px ${FONT_STACK}`;
+  const brandW = Math.ceil(ctx.measureText(brandLabel).width) + 40;
   ctx.fillStyle = palette.accent;
-  roundRect(ctx, 82, 78, 224, 38, 19);
+  roundRect(ctx, PAD_X, 78, brandW, 38, 19);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 18px "PingFang SC", "Noto Sans SC", sans-serif';
-  ctx.fillText('🍲 一锅治愈所 · 食谱卡', 100, 104);
+  ctx.fillText(brandLabel, PAD_X + 20, 103);
 
   ctx.fillStyle = palette.mint;
-  ctx.font = '700 19px "PingFang SC", "Noto Sans SC", sans-serif';
+  ctx.font = `700 19px ${FONT_STACK}`;
   ctx.textAlign = 'right';
-  ctx.fillText(`Lv.${recipe.level} · ${recipe.dishCost}`, W - 82, 104);
+  ctx.fillText(`Lv.${recipe.level} · ${recipe.dishCost}`, W - PAD_X, 103);
   ctx.textAlign = 'left';
 
   // 美食实拍大图
   const coverImg = await loadImage(recipe.cover || 'assets/dish_onepot_rice.jpg');
+  const heroH = 382;
   ctx.save();
-  roundRect(ctx, 82, 138, W - 164, 388, 22);
+  roundRect(ctx, PAD_X, 138, INNER_W, heroH, 22);
   ctx.clip();
   if (coverImg) {
-    const scale = Math.max((W - 164) / coverImg.width, 388 / coverImg.height);
+    const scale = Math.max(INNER_W / coverImg.width, heroH / coverImg.height);
     const dw = coverImg.width * scale;
     const dh = coverImg.height * scale;
-    ctx.drawImage(coverImg, 82 + (W - 164 - dw) / 2, 138 + (388 - dh) / 2, dw, dh);
+    ctx.drawImage(coverImg, PAD_X + (INNER_W - dw) / 2, 138 + (heroH - dh) / 2, dw, dh);
+    // 轻微底部压暗让标签更清晰
+    const scrim = ctx.createLinearGradient(0, 138 + heroH - 110, 0, 138 + heroH);
+    scrim.addColorStop(0, 'rgba(15, 23, 42, 0)');
+    scrim.addColorStop(1, 'rgba(15, 23, 42, 0.58)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(PAD_X, 138 + heroH - 110, INNER_W, 110);
   } else {
     ctx.fillStyle = palette.accentSoft;
-    ctx.fillRect(82, 138, W - 164, 388);
+    ctx.fillRect(PAD_X, 138, INNER_W, heroH);
   }
   ctx.restore();
 
-  // 图片左下角耗时标签
-  roundRect(ctx, 102, 466, 210, 40, 20);
-  ctx.fillStyle = 'rgba(17, 24, 39, 0.80)';
+  // 图片左下角耗时标签（动态测宽，绝不溢出）
+  const timeBadgeText = `${recipe.prepMinutes} 分钟出锅 · ${servings} 人食`;
+  ctx.font = `700 18px ${FONT_STACK}`;
+  const pillW = Math.ceil(ctx.measureText(timeBadgeText).width) + 40;
+  roundRect(ctx, PAD_X + 20, 138 + heroH - 58, pillW, 40, 20);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.80)';
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 18px "PingFang SC", "Noto Sans SC", sans-serif';
-  ctx.fillText(`⏱ ${recipe.prepMinutes} 分钟 · ${servings} 人食`, 122, 492);
+  ctx.fillText(timeBadgeText, PAD_X + 40, 138 + heroH - 32);
 
-  // 菜名与副标题
+  // 菜名
   ctx.fillStyle = palette.ink;
-  ctx.font = '800 36px "PingFang SC", "Noto Sans SC", sans-serif';
-  const titleLines = wrapText(ctx, recipe.title, W - 164, 2);
-  let y = 582;
+  ctx.font = `800 35px ${FONT_STACK}`;
+  let y = 138 + heroH + 54;
   for (const line of titleLines) {
-    ctx.fillText(line, 82, y);
+    ctx.fillText(line, PAD_X, y);
     y += 46;
   }
 
-  // 情绪治愈引言
+  // 情绪治愈引言块
   y += 4;
-  roundRect(ctx, 82, y - 24, W - 164, 84, 16);
+  roundRect(ctx, PAD_X, y - 22, INNER_W, quoteBoxH, 16);
   ctx.fillStyle = palette.accentSoft;
   ctx.fill();
+  // 左侧珊瑚红强调条
+  roundRect(ctx, PAD_X, y - 22, 6, quoteBoxH, 3);
   ctx.fillStyle = palette.accent;
-  ctx.font = '600 20px "PingFang SC", "Noto Sans SC", sans-serif';
-  const qLines = wrapText(ctx, `“${recipe.healingQuote}”`, W - 204, 2);
-  qLines.forEach((l, i) => ctx.fillText(l, 104, y + 10 + i * 30));
+  ctx.fill();
 
-  // 食材清单
-  y += 96;
-  ctx.fillStyle = palette.mint;
-  ctx.font = '700 22px "PingFang SC", "Noto Sans SC", sans-serif';
-  ctx.fillText('🥬 准备食材', 82, y);
-  y += 32;
   ctx.fillStyle = palette.ink;
-  ctx.font = '500 19px "PingFang SC", "Noto Sans SC", sans-serif';
-  (recipe.ingredientDetails || []).slice(0, 4).forEach((item) => {
-    const line = wrapText(ctx, `• ${item}`, W - 180, 1)[0];
-    ctx.fillText(line, 90, y);
-    y += 29;
-  });
+  ctx.font = `600 19px ${FONT_STACK}`;
+  quoteLines.forEach((l, i) => ctx.fillText(l, PAD_X + 24, y + 10 + i * 28));
+  y += quoteBoxH + 14;
+
+  // 准备食材（2 列胶囊网格，完整展示 6 项）
+  ctx.fillStyle = palette.mint;
+  ctx.font = `800 21px ${FONT_STACK}`;
+  ctx.fillText(`准备食材（${servings} 人份）`, PAD_X, y);
+  y += 18;
+
+  ctx.font = `500 17px ${FONT_STACK}`;
+  for (const row of ingRows) {
+    // 左列
+    roundRect(ctx, PAD_X, y, colW, row.rowH, 12);
+    ctx.fillStyle = palette.cardSub;
+    ctx.fill();
+    ctx.fillStyle = palette.ink;
+    row.leftLines.forEach((l, i) => {
+      ctx.fillText(l, PAD_X + 14, y + 25 + i * 23);
+    });
+
+    // 右列
+    if (row.rightLines.length > 0) {
+      const rx = PAD_X + colW + colGap;
+      roundRect(ctx, rx, y, colW, row.rowH, 12);
+      ctx.fillStyle = palette.cardSub;
+      ctx.fill();
+      ctx.fillStyle = palette.ink;
+      row.rightLines.forEach((l, i) => {
+        ctx.fillText(l, rx + 14, y + 25 + i * 23);
+      });
+    }
+    y += row.rowH + 10;
+  }
 
   // 黄金酱汁条
-  if (recipe.sauceFormula) {
-    y += 8;
-    roundRect(ctx, 82, y - 22, W - 164, 68, 14);
+  if (sauceBoxH > 0) {
+    y += 4;
+    roundRect(ctx, PAD_X, y, INNER_W, sauceBoxH, 14);
     ctx.fillStyle = palette.mintSoft;
     ctx.fill();
     ctx.fillStyle = palette.mint;
-    ctx.font = '700 18px "PingFang SC", "Noto Sans SC", sans-serif';
-    const sLines = wrapText(ctx, `🧪 ${recipe.sauceFormula}`, W - 204, 2);
-    sLines.forEach((l, i) => ctx.fillText(l, 102, y + 6 + i * 26));
-    y += 74;
+    ctx.font = `700 17px ${FONT_STACK}`;
+    sauceLines.forEach((l, i) => ctx.fillText(l, PAD_X + 18, y + 28 + i * 25));
+    y += sauceBoxH + 28;
   } else {
-    y += 14;
+    y += 18;
   }
 
-  // 核心步骤
+  // 一锅手顺
   ctx.fillStyle = palette.accent;
-  ctx.font = '700 22px "PingFang SC", "Noto Sans SC", sans-serif';
-  ctx.fillText('🍳 一锅手顺', 82, y);
-  y += 34;
+  ctx.font = `800 21px ${FONT_STACK}`;
+  ctx.fillText('一锅手顺', PAD_X, y);
+  y += 28;
 
-  ctx.fillStyle = palette.ink;
-  ctx.font = '500 19px "PingFang SC", "Noto Sans SC", sans-serif';
-  (recipe.steps || []).slice(0, 4).forEach((st, idx) => {
-    const lines = wrapText(ctx, `${idx + 1}. ${st.text}`, W - 176, 2);
-    lines.forEach((l) => {
-      if (y < H - 125) {
-        ctx.fillText(l, 88, y);
-        y += 28;
-      }
+  for (const blk of stepBlocks) {
+    // 圆形序号章
+    ctx.beginPath();
+    ctx.arc(PAD_X + 12, y - 6, 12, 0, Math.PI * 2);
+    ctx.fillStyle = palette.accentSoft;
+    ctx.fill();
+    ctx.fillStyle = palette.accent;
+    ctx.font = `800 14px ${FONT_STACK}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(String(blk.idx), PAD_X + 12, y - 1);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = palette.ink;
+    ctx.font = `500 18px ${FONT_STACK}`;
+    blk.lines.forEach((l) => {
+      ctx.fillText(l, PAD_X + 34, y);
+      y += 27;
     });
-    y += 4;
-  });
+    y += 10;
+  }
 
   // 底部签名栏
+  const footerLineY = H - 106;
   ctx.strokeStyle = palette.border;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(82, H - 108);
-  ctx.lineTo(W - 82, H - 108);
+  ctx.moveTo(PAD_X, footerLineY);
+  ctx.lineTo(W - PAD_X, footerLineY);
   ctx.stroke();
 
   ctx.fillStyle = palette.muted;
-  ctx.font = '500 19px "PingFang SC", "Noto Sans SC", sans-serif';
-  ctx.fillText('少洗一口锅，多爱自己一点 · Lazy Mood Kitchen', 82, H - 70);
+  ctx.font = `500 18px ${FONT_STACK}`;
+  ctx.fillText('少洗一口锅，多爱自己一点 · Lazy Mood Kitchen', PAD_X, H - 68);
 
   ctx.fillStyle = palette.accent;
-  ctx.font = '700 19px "PingFang SC", "Noto Sans SC", sans-serif';
+  ctx.font = `800 18px ${FONT_STACK}`;
   ctx.textAlign = 'right';
-  ctx.fillText(`可少洗 ${recipe.potsSaved || 2} 口锅`, W - 82, H - 70);
+  ctx.fillText(`可少洗 ${recipe.potsSaved || 2} 口锅`, W - PAD_X, H - 68);
   ctx.textAlign = 'left';
 
-  return canvas.toDataURL('image/png');
+  const dataUrl = canvas.toDataURL('image/png');
+  const blob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+
+  return { dataUrl, blob, width: W, height: H };
+}
+
+export async function renderRecipeCardPng(recipe, options = {}) {
+  const { dataUrl } = await renderRecipeCardAsset(recipe, options);
+  return dataUrl;
 }

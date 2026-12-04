@@ -1,0 +1,1752 @@
+/* ==========================================================================
+   一锅治愈所 · Lazy Mood Kitchen
+   Japanese Culinary Zine & Kinfolk Kitchen Notebook Aesthetic
+   ========================================================================== */
+
+:root {
+  --bg-paper: #FAF6EE;
+  --bg-sheet: #FFFDF8;
+  --bg-tint: #F3ECE0;
+  --bg-ochre-soft: #FBF3E2;
+  --bg-olive-soft: #EDF2E7;
+  --bg-persimmon-soft: #FBEDE5;
+
+  --ink: #2A211B;
+  --ink-muted: #706257;
+  --ink-subtle: #96877A;
+
+  --persimmon: #D4602B;
+  --persimmon-dark: #B64B1B;
+  --olive: #5D6F4B;
+  --ochre: #D69A28;
+
+  --rule: rgba(42, 33, 27, 0.12);
+  --rule-strong: rgba(42, 33, 27, 0.28);
+  --shadow-sheet: 0 1px 2px rgba(42, 33, 27, 0.04), 0 10px 30px rgba(42, 33, 27, 0.045);
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'Source Han Serif SC', Georgia, serif;
+  --font-sans: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.65;
+  background-color: var(--bg-paper);
+  /* 温润宣纸细微肌理（无网格线） */
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+  min-height: 100vh;
+}
+
+button,
+input {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--persimmon);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* ==========================================================================
+   Page Shell & Editorial Masthead
+   ========================================================================== */
+
+.page-shell {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 24px 28px 56px;
+}
+
+.masthead {
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--rule-strong);
+  padding: 12px 0 20px;
+  margin-bottom: 30px;
+}
+
+.masthead-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.issue-stamp {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.masthead-date {
+  color: var(--ink-muted);
+}
+
+.pots-counter {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--bg-sheet);
+  color: var(--ink);
+  letter-spacing: 0.04em;
+  transition: transform 0.25s var(--ease-out), border-color 0.25s ease;
+}
+
+.pots-counter.is-bumped {
+  transform: scale(1.06);
+  border-color: var(--persimmon);
+}
+
+.pots-counter-num {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  color: var(--persimmon);
+  font-variant-numeric: tabular-nums;
+}
+
+.masthead-main-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-top: 18px;
+  flex-wrap: wrap;
+}
+
+.site-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.65rem, 2.8vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+
+.site-tagline {
+  margin: 8px 0 0;
+  font-size: 0.94rem;
+  color: var(--ink-muted);
+  max-width: 580px;
+}
+
+.main-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid transparent;
+}
+
+.nav-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.nav-tab:hover {
+  color: var(--ink);
+  background: rgba(42, 33, 27, 0.04);
+}
+
+.nav-tab.is-active {
+  color: var(--ink);
+  background: var(--bg-sheet);
+  border-color: var(--rule-strong);
+  font-weight: 600;
+}
+
+.nav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-tint);
+  color: var(--ink-muted);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-tab.is-active .nav-count {
+  background: var(--persimmon);
+  color: #FFFDF8;
+}
+
+/* ==========================================================================
+   Main Two-Column Editorial Spread
+   ========================================================================== */
+
+.kitchen-spread {
+  display: grid;
+  grid-template-columns: minmax(340px, 430px) minmax(0, 1fr);
+  gap: 34px;
+  align-items: start;
+}
+
+/* ==========================================================================
+   Left Column: Workbench Notebook
+   ========================================================================== */
+
+.workbench {
+  background: var(--bg-sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sheet);
+  padding: 24px 24px 26px;
+}
+
+.notebook-section {
+  padding-bottom: 22px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.notebook-section:last-of-type {
+  margin-bottom: 20px;
+}
+
+.section-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.section-num {
+  font-family: var(--font-serif);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--persimmon);
+  letter-spacing: 0.04em;
+}
+
+.section-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.section-hint {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--ink-subtle);
+}
+
+.text-action-btn {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: none;
+  background: transparent;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.18s ease;
+}
+
+.text-action-btn:hover {
+  color: var(--persimmon);
+}
+
+/* 01. 洗锅底线 4 档列表 */
+.lazy-level-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.level-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.18s var(--ease-out);
+}
+
+.level-option:hover {
+  border-color: var(--rule-strong);
+  background: var(--bg-sheet);
+}
+
+.level-option.is-selected {
+  background: var(--bg-persimmon-soft);
+  border-color: var(--persimmon);
+}
+
+.level-code {
+  font-family: var(--font-serif);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  padding: 2px 7px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--bg-sheet);
+}
+
+.level-option.is-selected .level-code {
+  background: var(--persimmon);
+  border-color: var(--persimmon);
+  color: #FFFDF8;
+}
+
+.level-text {
+  min-width: 0;
+}
+
+.level-name {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.level-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.level-wash-tag {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--olive);
+  background: var(--bg-olive-soft);
+  padding: 3px 8px;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+/* 02. 此刻情绪/胃口标签 */
+.mood-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mood-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+  text-align: left;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.mood-pill:hover {
+  border-color: var(--rule-strong);
+  background: var(--bg-sheet);
+}
+
+.mood-pill.is-selected {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #FFFDF8;
+}
+
+.mood-label {
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.mood-sub {
+  margin-top: 2px;
+  font-size: 0.74rem;
+  color: var(--ink-subtle);
+}
+
+.mood-pill.is-selected .mood-sub {
+  color: rgba(255, 253, 248, 0.72);
+}
+
+/* 03. 冰箱残局食材点选与自定义输入 */
+.custom-ingredient-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.custom-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+  font-size: 0.88rem;
+  color: var(--ink);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.custom-input::placeholder {
+  color: var(--ink-subtle);
+}
+
+.custom-input:focus {
+  outline: none;
+  border-color: var(--persimmon);
+  background: var(--bg-sheet);
+}
+
+.btn-inline-add {
+  padding: 9px 15px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: #FFFDF8;
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.2s ease;
+}
+
+.btn-inline-add:hover {
+  background: #3F332B;
+}
+
+.selected-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 40px;
+  padding: 9px 10px;
+  margin-bottom: 14px;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+  align-items: center;
+}
+
+.tray-empty-hint {
+  font-size: 0.78rem;
+  color: var(--ink-subtle);
+  line-height: 1.45;
+}
+
+.selected-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 2px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  background: var(--bg-olive-soft);
+  color: var(--olive);
+  border: 1px solid rgba(93, 111, 75, 0.28);
+}
+
+.selected-chip.is-custom {
+  background: var(--bg-ochre-soft);
+  color: #8A5D0E;
+  border-color: rgba(214, 154, 40, 0.45);
+}
+
+.chip-remove {
+  border: none;
+  background: transparent;
+  padding: 0 2px;
+  font-size: 0.9rem;
+  line-height: 1;
+  color: inherit;
+  opacity: 0.72;
+}
+
+.chip-remove:hover {
+  opacity: 1;
+}
+
+.category-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.category-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.cat-tab {
+  padding: 7px 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.cat-tab:hover {
+  color: var(--ink);
+}
+
+.cat-tab.is-active {
+  color: var(--persimmon);
+  border-bottom-color: var(--persimmon);
+  font-weight: 600;
+}
+
+.ingredient-chip-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ingredient-chip {
+  padding: 5px 11px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--bg-sheet);
+  font-size: 0.82rem;
+  color: var(--ink);
+  transition: all 0.16s ease;
+}
+
+.ingredient-chip:hover {
+  border-color: var(--rule-strong);
+  background: var(--bg-tint);
+}
+
+.ingredient-chip.is-selected {
+  background: var(--olive);
+  border-color: var(--olive);
+  color: #FFFDF8;
+}
+
+/* Workbench Action Buttons */
+.workbench-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.secondary-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 13px 18px;
+  border: 1px solid var(--persimmon);
+  border-radius: var(--radius-sm);
+  background: var(--persimmon);
+  color: #FFFDF8;
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-primary:hover {
+  background: var(--persimmon-dark);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-secondary {
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 500;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-secondary:hover {
+  background: var(--bg-ochre-soft);
+  border-color: var(--ochre);
+}
+
+.btn-ghost {
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  font-weight: 500;
+  transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-ghost:hover {
+  color: var(--ink);
+  border-color: var(--rule-strong);
+  background: var(--bg-tint);
+}
+
+/* ==========================================================================
+   Right Column: Editorial Recipe Folio
+   ========================================================================== */
+
+.recipe-folio-column {
+  min-width: 0;
+}
+
+.formula-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--bg-ochre-soft);
+  border: 1px solid rgba(214, 154, 40, 0.45);
+  border-left: 3px solid var(--ochre);
+  border-radius: var(--radius-sm);
+}
+
+.formula-banner-tag {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #7D5208;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.formula-banner-text {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.folio-sheet {
+  background: var(--bg-sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sheet);
+  padding: 30px 34px 32px;
+  animation: folioFadeIn 0.35s var(--ease-out);
+}
+
+@keyframes folioFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.folio-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 20px;
+}
+
+.folio-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.editorial-tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border: 1px solid var(--ink);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.match-score-tag {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--persimmon);
+}
+
+.folio-top-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink);
+  transition: all 0.18s ease;
+}
+
+.icon-text-btn:hover {
+  border-color: var(--ink);
+  background: var(--bg-sheet);
+}
+
+.icon-text-btn.is-favorited {
+  border-color: var(--persimmon);
+  background: var(--bg-persimmon-soft);
+  color: var(--persimmon);
+}
+
+.icon-text-btn.is-favorited .ui-icon path {
+  fill: var(--persimmon);
+}
+
+.ui-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.folio-headline-block {
+  margin-bottom: 18px;
+}
+
+.recipe-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 2.3vw, 2rem);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.recipe-subtitle {
+  margin: 6px 0 0;
+  font-size: 0.96rem;
+  color: var(--ink-muted);
+}
+
+/* 情绪治愈开场白 */
+.healing-quote {
+  margin: 0 0 22px;
+  padding: 13px 18px;
+  border-left: 3px solid var(--persimmon);
+  background: var(--bg-paper);
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  line-height: 1.75;
+  color: var(--ink);
+}
+
+/* 核心三栏细线指标 */
+.recipe-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 16px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.metric-cell {
+  padding: 13px 14px;
+  border-right: 1px solid var(--rule);
+}
+
+.metric-cell:last-child {
+  border-right: none;
+}
+
+.metric-cell dt {
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-subtle);
+  margin-bottom: 4px;
+}
+
+.metric-cell dd {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.wash-cost-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 2px;
+  background: var(--bg-olive-soft);
+  color: var(--olive);
+  border: 1px solid rgba(93, 111, 75, 0.3);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.ingredient-match-summary {
+  margin-bottom: 24px;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.match-have {
+  color: var(--olive);
+  font-weight: 500;
+}
+
+.match-need {
+  color: var(--ink-muted);
+}
+
+/* Folio Sub-blocks */
+.folio-block {
+  padding-top: 22px;
+  margin-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+
+.folio-block-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.folio-subhead {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+
+.folio-subnote,
+.step-progress-text {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ingredient-detail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 22px;
+}
+
+.ingredient-detail-list li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 0.91rem;
+  color: var(--ink);
+}
+
+.ingredient-detail-list li::before {
+  content: '·';
+  position: absolute;
+  left: 3px;
+  top: 0;
+  color: var(--persimmon);
+  font-weight: 700;
+}
+
+.sauce-formula-callout {
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: var(--bg-ochre-soft);
+  border-left: 3px solid var(--ochre);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.sauce-label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #8A5D0E;
+  margin-bottom: 3px;
+}
+
+.sauce-text {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+/* ==========================================================================
+   Interactive Cooking Mode & Built-in Timer
+   ========================================================================== */
+
+.step-progress-track {
+  height: 3px;
+  background: var(--bg-tint);
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+
+.step-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--persimmon);
+  transition: width 0.35s var(--ease-out);
+}
+
+.cooking-timer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 15px 18px;
+  margin-bottom: 20px;
+  background: var(--bg-paper);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.cooking-timer.is-running {
+  border-color: var(--persimmon);
+  background: var(--bg-persimmon-soft);
+}
+
+.cooking-timer.is-finished {
+  border-color: var(--ochre);
+  background: var(--bg-ochre-soft);
+}
+
+.timer-display-col {
+  min-width: 150px;
+}
+
+.timer-caption-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.timer-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+}
+
+.timer-sound-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 0.74rem;
+  color: var(--ink-subtle);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.timer-sound-btn:hover {
+  color: var(--persimmon);
+}
+
+.timer-clock {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-controls-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.timer-presets {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.timer-preset-btn,
+.timer-adjust-btn {
+  padding: 4px 9px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--bg-sheet);
+  font-size: 0.78rem;
+  color: var(--ink);
+  transition: all 0.16s ease;
+}
+
+.timer-preset-btn:hover,
+.timer-adjust-btn:hover {
+  border-color: var(--ink);
+}
+
+.timer-preset-btn.is-selected {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #FFFDF8;
+}
+
+.timer-action-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-timer-primary {
+  padding: 6px 16px;
+  border: 1px solid var(--persimmon);
+  border-radius: 2px;
+  background: var(--persimmon);
+  color: #FFFDF8;
+  font-size: 0.84rem;
+  font-weight: 500;
+  transition: background-color 0.18s ease;
+}
+
+.btn-timer-primary:hover {
+  background: var(--persimmon-dark);
+}
+
+.btn-timer-reset {
+  padding: 6px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--bg-sheet);
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+}
+
+.btn-timer-reset:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+/* Steps Checklist */
+.steps-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.step-item {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sheet);
+  transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.step-item:hover {
+  border-color: var(--rule-strong);
+}
+
+.step-item.is-done {
+  background: var(--bg-paper);
+  border-color: var(--rule);
+}
+
+.step-check-btn {
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  padding: 0;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--bg-sheet);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  transition: all 0.18s ease;
+}
+
+.step-item.is-done .step-check-btn {
+  background: var(--olive);
+  border-color: var(--olive);
+  color: #FFFDF8;
+}
+
+.step-body {
+  min-width: 0;
+}
+
+.step-text {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.7;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.step-item.is-done .step-text {
+  color: var(--ink-subtle);
+  text-decoration: line-through;
+}
+
+.step-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.step-timer-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid rgba(212, 96, 43, 0.35);
+  border-radius: 2px;
+  background: var(--bg-persimmon-soft);
+  color: var(--persimmon-dark);
+  font-size: 0.78rem;
+  font-weight: 500;
+  transition: all 0.16s ease;
+}
+
+.step-timer-trigger:hover {
+  background: var(--persimmon);
+  border-color: var(--persimmon);
+  color: #FFFDF8;
+}
+
+.step-tip {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.plating-note-box {
+  margin-top: 22px;
+  padding: 12px 16px;
+  border-top: 1px dashed var(--rule-strong);
+  border-bottom: 1px dashed var(--rule-strong);
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.plating-note-box strong {
+  color: var(--olive);
+  font-weight: 600;
+}
+
+/* Folio Footer Actions */
+.folio-footer {
+  margin-top: 24px;
+}
+
+.cook-log-main-row {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+}
+
+.btn-cooked {
+  padding: 12px 16px;
+  border: 1px solid var(--olive);
+  border-radius: var(--radius-sm);
+  background: var(--olive);
+  color: #FFFDF8;
+  font-family: var(--font-serif);
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  transition: background-color 0.2s ease;
+}
+
+.btn-cooked:hover {
+  background: #4C5D3C;
+}
+
+.cook-note-drawer {
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: var(--bg-paper);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+}
+
+.cook-note-label {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  margin-bottom: 8px;
+}
+
+.cook-note-input-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-primary-sm {
+  padding: 8px 16px;
+  border: 1px solid var(--persimmon);
+  border-radius: var(--radius-sm);
+  background: var(--persimmon);
+  color: #FFFDF8;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.btn-ghost-sm {
+  padding: 8px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+}
+
+/* ==========================================================================
+   Alternative Recipes Section
+   ========================================================================== */
+
+.alternatives-section {
+  margin-top: 28px;
+}
+
+.alternatives-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule-strong);
+  margin-bottom: 14px;
+}
+
+.alternatives-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.alternatives-sub {
+  font-size: 0.8rem;
+  color: var(--ink-subtle);
+}
+
+.alternatives-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.alt-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 15px 17px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sheet);
+  transition: border-color 0.2s ease, transform 0.2s var(--ease-out);
+}
+
+.alt-card:hover {
+  border-color: var(--persimmon);
+  transform: translateY(-2px);
+}
+
+.alt-card.is-formula {
+  background: var(--bg-ochre-soft);
+  border-color: rgba(214, 154, 40, 0.5);
+}
+
+.alt-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.alt-match {
+  color: var(--persimmon);
+  font-weight: 600;
+}
+
+.alt-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.alt-meta {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+/* ==========================================================================
+   Diary & Favorites View
+   ========================================================================== */
+
+.diary-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--bg-sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  margin-bottom: 26px;
+}
+
+.diary-stat {
+  padding: 20px 24px;
+  border-right: 1px solid var(--rule);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.diary-stat:last-child {
+  border-right: none;
+}
+
+.diary-stat-label {
+  width: 100%;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-subtle);
+}
+
+.diary-stat-value {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.accent-persimmon {
+  color: var(--persimmon);
+}
+
+.accent-olive {
+  color: var(--olive);
+}
+
+.diary-stat-unit {
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
+.diary-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px;
+  align-items: start;
+}
+
+.diary-panel {
+  background: var(--bg-sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  padding: 24px;
+}
+
+.favorites-list,
+.cooked-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.diary-empty {
+  padding: 32px 16px;
+  text-align: center;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink-subtle);
+  font-size: 0.88rem;
+}
+
+.saved-item,
+.history-item {
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+}
+
+.saved-item-head,
+.history-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.saved-item-title,
+.history-item-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.saved-item-meta,
+.history-item-meta {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.history-note {
+  margin: 8px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--ochre);
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+
+.saved-item-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.link-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--persimmon);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link-btn-muted {
+  color: var(--ink-subtle);
+}
+
+.link-btn-muted:hover {
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   Modal & Toast
+   ========================================================================== */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(42, 33, 27, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-dialog {
+  width: 100%;
+  max-width: 540px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-sheet);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 24px 60px rgba(42, 33, 27, 0.25);
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.modal-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+}
+
+.modal-sub {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.modal-close-btn {
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--bg-paper);
+  width: 30px;
+  height: 30px;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.modal-preview-wrap {
+  padding: 18px 22px;
+  background: var(--bg-tint);
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+}
+
+.card-preview-img {
+  max-width: 100%;
+  max-height: 58vh;
+  width: auto;
+  height: auto;
+  border: 1px solid var(--rule-strong);
+  box-shadow: 0 8px 24px rgba(42, 33, 27, 0.14);
+}
+
+.modal-footer {
+  display: flex;
+  gap: 10px;
+  padding: 16px 22px;
+  border-top: 1px solid var(--rule);
+}
+
+.modal-footer .btn-primary {
+  flex: 1;
+}
+
+.toast-region {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast-item {
+  pointer-events: auto;
+  padding: 11px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: #FFFDF8;
+  font-size: 0.88rem;
+  box-shadow: 0 10px 28px rgba(42, 33, 27, 0.22);
+  border-left: 3px solid var(--persimmon);
+  animation: toastSlide 0.25s var(--ease-out);
+}
+
+@keyframes toastSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+
+.site-footer {
+  margin-top: 48px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.82rem;
+  color: var(--ink-subtle);
+  text-align: center;
+}
+
+/* ==========================================================================
+   Responsive Design
+   ========================================================================== */
+
+@media (max-width: 960px) {
+  .kitchen-spread {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .diary-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-shell {
+    padding: 16px 14px 44px;
+  }
+
+  .workbench,
+  .folio-sheet,
+  .diary-panel {
+    padding: 20px 18px;
+  }
+
+  .recipe-metrics-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .metric-cell {
+    border-right: none;
+    border-bottom: 1px solid var(--rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .metric-cell:last-child {
+    border-bottom: none;
+  }
+
+  .metric-cell dt {
+    margin-bottom: 0;
+  }
+
+  .ingredient-detail-list,
+  .alternatives-grid,
+  .cook-log-main-row,
+  .diary-summary-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .diary-stat {
+    border-right: none;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .diary-stat:last-child {
+    border-bottom: none;
+  }
+
+  .timer-controls-col {
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .toast-region {
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+  }
+}

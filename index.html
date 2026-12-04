@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>不想洗锅 · 情绪剩菜料理机 — 一锅治愈所 Lazy Mood Kitchen</title>
+  <meta name="description" content="一锅治愈所（Lazy Mood Kitchen）是一款为疲惫打工人与独居青年打造的低洗锅情绪剩菜料理机。按洗锅底线、此刻情绪与冰箱残局，匹配29道原创低洗碗食谱与边角料万能公式，支持互动烹饪计时与日杂风菜谱卡片导出。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <!-- 顶部杂志刊头 -->
+    <header class="masthead" role="banner">
+      <div class="masthead-meta-row">
+        <span class="issue-stamp">一锅治愈所 · LAZY MOOD KITCHEN</span>
+        <span class="masthead-date" id="masthead-date" aria-label="今日日期">VOL. 01 · 深夜独食手帖</span>
+        <div class="pots-counter" id="header-pots-counter" title="对比常规三菜一汤累计省下的洗锅数">
+          <span class="pots-counter-label">累计少洗</span>
+          <strong class="pots-counter-num" id="total-pots-saved">0</strong>
+          <span class="pots-counter-unit">口锅</span>
+        </div>
+      </div>
+
+      <div class="masthead-main-row">
+        <div class="masthead-brand">
+          <h1 class="site-title">「不想洗锅」情绪剩菜料理机</h1>
+          <p class="site-tagline">少洗一口锅，多爱自己一点。按今晚剩余的精力与冰箱残局，给你一顿体面的热饭。</p>
+        </div>
+
+        <nav class="main-nav" aria-label="主导航">
+          <button type="button" class="nav-tab is-active" id="nav-tab-kitchen" data-view="kitchen" aria-pressed="true">
+            今日料理台
+          </button>
+          <button type="button" class="nav-tab" id="nav-tab-diary" data-view="diary" aria-pressed="false">
+            治愈食记与收藏
+            <span class="nav-count" id="nav-diary-count">0</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- 主视图一：今日料理台 -->
+    <main id="view-kitchen" class="kitchen-spread" role="main">
+      <!-- 左栏：点单与冰箱残局手帖 -->
+      <aside class="workbench" id="panel-workbench" aria-label="料理条件选择区">
+        <!-- Step 01: 洗锅底线 -->
+        <section class="notebook-section" aria-labelledby="heading-lazy-level">
+          <div class="section-header">
+            <span class="section-num">01</span>
+            <h2 class="section-title" id="heading-lazy-level">今晚的洗锅底线</h2>
+            <span class="section-hint">绝不勉强自己</span>
+          </div>
+          <div class="lazy-level-list" id="lazy-level-list" role="radiogroup" aria-label="洗锅底线等级">
+            <!-- JS 动态渲染 4 档洗锅底线 -->
+          </div>
+        </section>
+
+        <!-- Step 02: 胃口与情绪 -->
+        <section class="notebook-section" aria-labelledby="heading-moods">
+          <div class="section-header">
+            <span class="section-num">02</span>
+            <h2 class="section-title" id="heading-moods">此刻胃口与情绪</h2>
+            <span class="section-hint">可多选 1–2 项</span>
+          </div>
+          <div class="mood-grid" id="mood-grid" role="group" aria-label="情绪与胃口标签">
+            <!-- JS 动态渲染 6 个情绪标签 -->
+          </div>
+        </section>
+
+        <!-- Step 03: 冰箱残局 -->
+        <section class="notebook-section" aria-labelledby="heading-ingredients">
+          <div class="section-header">
+            <span class="section-num">03</span>
+            <h2 class="section-title" id="heading-ingredients">翻翻冰箱还有什么</h2>
+            <button type="button" class="text-action-btn" id="btn-clear-ingredients">清空已选</button>
+          </div>
+
+          <!-- 自由输入任意残菜 -->
+          <form class="custom-ingredient-form" id="custom-ingredient-form" autocomplete="off">
+            <label for="custom-ingredient-input" class="sr-only">输入任意自定义食材或剩菜</label>
+            <input
+              type="text"
+              id="custom-ingredient-input"
+              class="custom-input"
+              placeholder="输入任意边角料，如：半根西葫芦、昨晚剩的烤鸭"
+              maxlength="24"
+            />
+            <button type="submit" class="btn-inline-add" id="btn-add-ingredient">添加</button>
+          </form>
+
+          <!-- 已选食材托盘 -->
+          <div class="selected-tray" id="selected-ingredients-tray" aria-live="polite">
+            <span class="tray-empty-hint">还没点选食材也没关系，可以直接按情绪匹配或点下方「随机拯救」</span>
+          </div>
+
+          <!-- 食材分类标签页 -->
+          <div class="category-tabs" id="ingredient-category-tabs" role="tablist" aria-label="食材分类">
+            <!-- JS 渲染分类 -->
+          </div>
+          <div class="ingredient-chip-pool" id="ingredient-chip-pool" role="tabpanel">
+            <!-- JS 渲染当前分类食材 -->
+          </div>
+        </section>
+
+        <!-- 操作按钮组 -->
+        <div class="workbench-actions">
+          <button type="button" class="btn-primary" id="btn-match-recipes">
+            翻开今晚的治愈食谱
+          </button>
+          <div class="secondary-action-row">
+            <button type="button" class="btn-secondary" id="btn-force-formula">
+              启动边角料万能公式
+            </button>
+            <button type="button" class="btn-ghost" id="btn-random-rescue">
+              懒得选 · 随机拯救
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右栏：食谱杂志主推页 & 互动烹饪区 -->
+      <section class="recipe-folio-column" id="panel-folio" aria-label="推荐食谱与互动烹饪区">
+        <!-- 万能公式自动激活提示条 -->
+        <div class="formula-banner" id="formula-banner" hidden>
+          <span class="formula-banner-tag">情绪边角料万能公式</span>
+          <p class="formula-banner-text" id="formula-banner-text"></p>
+        </div>
+
+        <!-- 主推食谱展开页 -->
+        <article class="folio-sheet" id="active-recipe-folio">
+          <div class="folio-top-bar">
+            <div class="folio-badges">
+              <span class="editorial-tag" id="recipe-category-tag">微波炉奇迹</span>
+              <span class="match-score-tag" id="recipe-match-tag">契合度 96%</span>
+            </div>
+            <div class="folio-top-tools">
+              <button type="button" class="icon-text-btn" id="btn-toggle-favorite" aria-pressed="false">
+                <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M5 3.5h10a1 1 0 0 1 1 1v12.4a.4.4 0 0 1-.66.3L10 12.6l-5.34 4.6a.4.4 0 0 1-.66-.3V4.5a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                </svg>
+                <span id="btn-favorite-label">收藏</span>
+              </button>
+              <button type="button" class="icon-text-btn" id="btn-export-card">
+                <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M4 13.5v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2M10 3.5v9m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>日杂卡片</span>
+              </button>
+            </div>
+          </div>
+
+          <header class="folio-headline-block">
+            <h2 class="recipe-title" id="recipe-title">加载中…</h2>
+            <p class="recipe-subtitle" id="recipe-subtitle"></p>
+          </header>
+
+          <!-- 情绪治愈开场白 -->
+          <blockquote class="healing-quote" id="recipe-healing-quote"></blockquote>
+
+          <!-- 核心三项指标栏（细线排版） -->
+          <dl class="recipe-metrics-strip">
+            <div class="metric-cell">
+              <dt>预计耗时</dt>
+              <dd id="recipe-prep-time">—</dd>
+            </div>
+            <div class="metric-cell metric-cell-wash">
+              <dt>洗锅成本</dt>
+              <dd>
+                <span class="wash-cost-badge" id="recipe-wash-cost">—</span>
+              </dd>
+            </div>
+            <div class="metric-cell">
+              <dt>估算成本</dt>
+              <dd id="recipe-est-cost">—</dd>
+            </div>
+          </dl>
+
+          <!-- 冰箱食材匹配状态 -->
+          <div class="ingredient-match-summary" id="ingredient-match-summary"></div>
+
+          <!-- 食材清单 & 黄金万能酱汁 -->
+          <section class="folio-block" aria-labelledby="heading-recipe-ingredients">
+            <div class="folio-block-head">
+              <h3 class="folio-subhead" id="heading-recipe-ingredients">准备食材</h3>
+              <span class="folio-subnote" id="recipe-servings">1 人食</span>
+            </div>
+            <ul class="ingredient-detail-list" id="recipe-ingredients-list"></ul>
+            <div class="sauce-formula-callout" id="recipe-sauce-formula" hidden>
+              <span class="sauce-label">黄金万能酱汁</span>
+              <p class="sauce-text" id="recipe-sauce-text"></p>
+            </div>
+          </section>
+
+          <!-- 互动烹饪模式：计时器 + 逐条勾选步骤 -->
+          <section class="folio-block cooking-mode-block" id="cooking-mode-section" aria-labelledby="heading-cooking-steps">
+            <div class="folio-block-head">
+              <h3 class="folio-subhead" id="heading-cooking-steps">互动烹饪手顺</h3>
+              <span class="step-progress-text" id="step-progress-text">已完成 0 / 0 步</span>
+            </div>
+            <div class="step-progress-track" aria-hidden="true">
+              <div class="step-progress-fill" id="step-progress-fill"></div>
+            </div>
+
+            <!-- 内置烹饪倒计时器 -->
+            <div class="cooking-timer" id="cooking-timer" aria-label="烹饪倒计时器">
+              <div class="timer-display-col">
+                <div class="timer-caption-row">
+                  <span class="timer-label" id="timer-active-label">烹饪倒计时</span>
+                  <button type="button" class="timer-sound-btn" id="btn-timer-sound" title="试听完成提示音">
+                    🔔 试听提醒音
+                  </button>
+                </div>
+                <div class="timer-clock" id="timer-clock" aria-live="off">05:00</div>
+              </div>
+
+              <div class="timer-controls-col">
+                <div class="timer-presets" role="group" aria-label="快捷倒计时时长">
+                  <button type="button" class="timer-preset-btn" id="timer-preset-3" data-minutes="3">3分</button>
+                  <button type="button" class="timer-preset-btn is-selected" id="timer-preset-5" data-minutes="5">5分</button>
+                  <button type="button" class="timer-preset-btn" id="timer-preset-8" data-minutes="8">8分</button>
+                  <button type="button" class="timer-preset-btn" id="timer-preset-10" data-minutes="10">10分</button>
+                  <button type="button" class="timer-adjust-btn" id="timer-minus-1" aria-label="减少一分钟">−1</button>
+                  <button type="button" class="timer-adjust-btn" id="timer-plus-1" aria-label="增加一分钟">+1</button>
+                </div>
+                <div class="timer-action-btns">
+                  <button type="button" class="btn-timer-primary" id="btn-timer-toggle">开始计时</button>
+                  <button type="button" class="btn-timer-reset" id="btn-timer-reset">重置</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 步骤列表 -->
+            <ol class="steps-checklist" id="recipe-steps-list"></ol>
+          </section>
+
+          <!-- 少洗锅收尾批注 -->
+          <div class="plating-note-box" id="recipe-plating-note"></div>
+
+          <!-- 底部记录与导出操作 -->
+          <footer class="folio-footer" id="recipe-footer-actions">
+            <div class="cook-log-panel" id="cook-log-panel">
+              <div class="cook-log-main-row">
+                <button type="button" class="btn-cooked" id="btn-mark-cooked">
+                  今晚做过了 · 记录少洗锅
+                </button>
+                <button type="button" class="btn-secondary" id="btn-export-card-bottom">
+                  保存日杂风菜谱卡片 PNG
+                </button>
+              </div>
+              <!-- 可选一句话食记展开区 -->
+              <div class="cook-note-drawer" id="cook-note-drawer" hidden>
+                <label for="cook-diary-note-input" class="cook-note-label">顺手记一句今晚的味道或心情（选填）：</label>
+                <div class="cook-note-input-row">
+                  <input
+                    type="text"
+                    id="cook-diary-note-input"
+                    class="custom-input"
+                    placeholder="例如：真的只洗了一个碗，芝士拉丝太治愈了！"
+                    maxlength="60"
+                  />
+                  <button type="button" class="btn-primary-sm" id="btn-confirm-cooked">写入食记</button>
+                  <button type="button" class="btn-ghost-sm" id="btn-cancel-cooked">取消</button>
+                </div>
+              </div>
+            </div>
+          </footer>
+        </article>
+
+        <!-- 备选食谱栏 -->
+        <section class="alternatives-section" id="alternatives-section" aria-labelledby="heading-alternatives">
+          <div class="alternatives-header">
+            <h3 class="alternatives-title" id="heading-alternatives">其他顺手好选择</h3>
+            <span class="alternatives-sub" id="alternatives-sub">点击即可展开查看做法</span>
+          </div>
+          <div class="alternatives-grid" id="alternatives-grid">
+            <!-- JS 动态渲染备选食谱 -->
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <!-- 主视图二：治愈食记与收藏夹 -->
+    <section id="view-diary" class="diary-view" hidden aria-label="治愈食记与收藏夹">
+      <div class="diary-summary-bar">
+        <div class="diary-stat">
+          <span class="diary-stat-label">累计自己做过</span>
+          <strong class="diary-stat-value" id="stat-cooked-count">0</strong>
+          <span class="diary-stat-unit">顿热饭</span>
+        </div>
+        <div class="diary-stat">
+          <span class="diary-stat-label">累计少洗</span>
+          <strong class="diary-stat-value accent-persimmon" id="stat-pots-saved">0</strong>
+          <span class="diary-stat-unit">口锅</span>
+        </div>
+        <div class="diary-stat">
+          <span class="diary-stat-label">私藏心头好</span>
+          <strong class="diary-stat-value accent-olive" id="stat-fav-count">0</strong>
+          <span class="diary-stat-unit">份食谱</span>
+        </div>
+      </div>
+
+      <div class="diary-columns">
+        <!-- 收藏食谱 -->
+        <section class="diary-panel" aria-labelledby="heading-favorites">
+          <div class="section-header">
+            <span class="section-num">★</span>
+            <h2 class="section-title" id="heading-favorites">收藏的治愈食谱</h2>
+            <span class="section-hint">点击回到料理台</span>
+          </div>
+          <div class="favorites-list" id="favorites-list"></div>
+        </section>
+
+        <!-- 吃过记录 -->
+        <section class="diary-panel" aria-labelledby="heading-cooked-history">
+          <div class="section-header">
+            <span class="section-num">✎</span>
+            <h2 class="section-title" id="heading-cooked-history">夜晚治愈食记</h2>
+            <span class="section-hint">好好吃饭的证据</span>
+          </div>
+          <div class="cooked-history-list" id="cooked-history-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="site-footer" role="contentinfo">
+      <p>一锅治愈所 · Lazy Mood Kitchen — 献给所有下班太累、但依然想吃一口热饭的人。所有记录仅保存在你的本地浏览器。</p>
+    </footer>
+  </div>
+
+  <!-- 日杂风菜谱卡片 PNG 预览与下载弹窗 -->
+  <div class="modal-backdrop" id="card-modal" role="dialog" aria-modal="true" aria-labelledby="card-modal-title" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="card-modal-title">日杂风竖版菜谱卡片</h2>
+          <p class="modal-sub">高清 PNG（900 × 1400），适合存进相册或发给同样不想洗锅的朋友</p>
+        </div>
+        <button type="button" class="modal-close-btn" id="btn-close-modal" aria-label="关闭弹窗">✕</button>
+      </div>
+      <div class="modal-preview-wrap">
+        <canvas id="recipe-card-canvas" width="900" height="1400" hidden></canvas>
+        <img id="recipe-card-preview-img" class="card-preview-img" alt="生成的日杂风菜谱卡片预览" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary" id="btn-download-png">下载 PNG 菜谱卡片</button>
+        <button type="button" class="btn-ghost" id="btn-close-modal-bottom">先逛别的菜</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示通知 -->
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+
+  <script src="recipes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

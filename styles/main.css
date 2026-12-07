@@ -1837,7 +1837,7 @@ button.glass-pill:hover {
 
 .badge-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 26px;
 }
@@ -2469,6 +2469,206 @@ button.glass-pill:hover {
     right: -40px;
     width: min(264px, calc(100vw - 24px));
   }
+}
+
+/* ==========================================================================
+   v4.0 新增组件：忌口过滤、冰箱预设、买菜清单弹窗、等级分布条
+   ========================================================================== */
+.tool-cart-btn {
+  position: relative;
+}
+
+.cart-dot-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--bg-surface);
+  line-height: 1;
+}
+
+.dietary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dietary-pill {
+  border: 1.5px solid var(--border-light);
+  background: var(--bg-page);
+  color: var(--text-secondary);
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 700;
+  transition: var(--ease);
+}
+
+.dietary-pill:hover {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.dietary-pill.is-active {
+  background: var(--mint-soft);
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.fridge-presets-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.fridge-preset-label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 700;
+  margin-right: 2px;
+}
+
+.fridge-preset-btn {
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  transition: var(--ease);
+}
+
+.fridge-preset-btn:hover {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dish-meta-tag.is-cooked {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 买菜清单弹窗 */
+.shopping-list-wrap {
+  max-height: 46vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.shop-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-light);
+  transition: var(--ease);
+}
+
+.shop-row.is-checked {
+  opacity: 0.56;
+  background: var(--mint-soft);
+  border-color: var(--mint-border);
+}
+
+.shop-row-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-row-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.shop-row.is-checked .shop-row-name {
+  text-decoration: line-through;
+}
+
+.shop-row-from {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.shopping-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-light);
+}
+
+/* 食记洗锅等级分布条 */
+.level-breakdown-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  margin-bottom: 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.breakdown-bar {
+  display: flex;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--bg-subtle);
+  margin: 10px 0 12px;
+  gap: 2px;
+}
+
+.breakdown-seg {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.breakdown-seg.is-lv1 { background: #10b981; }
+.breakdown-seg.is-lv2 { background: #0ea5e9; }
+.breakdown-seg.is-lv3 { background: #f59e0b; }
+.breakdown-seg.is-lv4 { background: #e84a36; }
+
+.breakdown-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.breakdown-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.breakdown-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
 }
 
 @media (prefers-reduced-motion: reduce) {

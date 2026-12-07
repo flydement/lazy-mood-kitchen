@@ -1,5 +1,5 @@
 /**
- * 本地治愈食记、收藏、主题与成就统计存储引擎（v3.5）
+ * 本地治愈食记、收藏、主题、饮食偏好、买菜清单与成就统计存储引擎（v4.0）
  * 兼容旧版 v1/v3 localStorage 数据并平滑升级
  */
 
@@ -10,6 +10,7 @@ const DEFAULT_STATE = {
   theme: 'light', // 'light' (瓷白小馆) | 'dark' (深夜食堂)
   level: 2,
   moods: ['soup'],
+  filters: [], // e.g. ['no_spicy', 'vegetarian', 'no_microwave', 'under_10min']
   ingredients: [],
   customIngredients: [],
   servings: 1,
@@ -17,9 +18,12 @@ const DEFAULT_STATE = {
   ambientVolume: 0.65,
   favorites: [], // array of recipe objects
   diary: [], // array of cooked log entries
+  shoppingList: [], // array of { id, name, fromRecipe, checked }
   totalPotsSaved: 0,
   legacyPotsOffset: 0,
 };
+
+const VALID_FILTERS = new Set(['no_spicy', 'vegetarian', 'no_microwave', 'under_10min']);
 
 function sanitizeStore(parsed) {
   const base = structuredClone(DEFAULT_STATE);
@@ -28,7 +32,6 @@ function sanitizeStore(parsed) {
   const diary = Array.isArray(parsed.diary) ? parsed.diary : [];
   const diaryPots = diary.reduce((acc, d) => acc + (Number(d.potsSaved) || 1), 0);
   const savedTotal = Number(parsed.totalPotsSaved) || 0;
-  // 若旧版数据只有 totalPotsSaved 而无对应 diary 明细，保留为 legacyPotsOffset，避免删除食记时数据错乱
   const legacyPotsOffset =
     typeof parsed.legacyPotsOffset === 'number'
       ? Math.max(0, parsed.legacyPotsOffset)
@@ -38,12 +41,26 @@ function sanitizeStore(parsed) {
   const srv = Number(parsed.servings);
   const vol = Number(parsed.ambientVolume);
 
+  const shoppingList = Array.isArray(parsed.shoppingList)
+    ? parsed.shoppingList
+        .filter((it) => it && typeof it.name === 'string' && it.name.trim())
+        .map((it) => ({
+          id: String(it.id || `shop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+          name: it.name.trim(),
+          fromRecipe: String(it.fromRecipe || ''),
+          checked: Boolean(it.checked),
+        }))
+    : [];
+
   return {
     ...base,
     ...parsed,
     theme: parsed.theme === 'dark' ? 'dark' : 'light',
     level: lvl >= 1 && lvl <= 4 ? lvl : 2,
     moods: Array.isArray(parsed.moods) ? parsed.moods : ['soup'],
+    filters: Array.isArray(parsed.filters)
+      ? parsed.filters.filter((f) => VALID_FILTERS.has(f))
+      : [],
     ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [],
     customIngredients: Array.isArray(parsed.customIngredients) ? parsed.customIngredients : [],
     servings: srv >= 1 && srv <= 3 ? srv : 1,
@@ -51,6 +68,7 @@ function sanitizeStore(parsed) {
     ambientVolume: Number.isFinite(vol) ? Math.max(0.1, Math.min(1, vol)) : 0.65,
     favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
     diary,
+    shoppingList,
     legacyPotsOffset,
     totalPotsSaved: diaryPots + legacyPotsOffset,
   };
@@ -90,7 +108,7 @@ export function computeKitchenStats(store) {
   const totalCooked = diary.length;
   const diaryPots = diary.reduce((acc, d) => acc + (Number(d.potsSaved) || 1), 0);
   const totalPotsSaved = diaryPots + (Number(store.legacyPotsOffset) || 0);
-  const dishMinutesSaved = totalPotsSaved * 6; // 每少洗 1 口锅平均省 6 分钟
+  const dishMinutesSaved = totalPotsSaved * 6;
   const takeoutMoneySaved = diary.reduce(
     (acc, d) => acc + (Number(d.savedYuan) > 0 ? Number(d.savedYuan) : 28),
     0
@@ -100,6 +118,14 @@ export function computeKitchenStats(store) {
     diary.filter((d) => d.isFormula).length +
     (store.favorites || []).filter((f) => f.isFormula).length;
 
+  const levelCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const cookedByRecipe = {};
+  diary.forEach((d) => {
+    if (d.level >= 1 && d.level <= 4) levelCounts[d.level] += 1;
+    if (d.recipeId) cookedByRecipe[d.recipeId] = (cookedByRecipe[d.recipeId] || 0) + 1;
+  });
+  const distinctLevels = Object.values(levelCounts).filter((n) => n > 0).length;
+
   return {
     totalCooked,
     totalPotsSaved,
@@ -107,7 +133,11 @@ export function computeKitchenStats(store) {
     takeoutMoneySaved,
     lv1Cooked,
     formulaUsed,
+    distinctLevels,
+    levelCounts,
+    cookedByRecipe,
     favoritesCount: (store.favorites || []).length,
+    uncheckedShoppingCount: (store.shoppingList || []).filter((i) => !i.checked).length,
   };
 }
 
@@ -119,7 +149,7 @@ export function exportKitchenBackup(store) {
   return JSON.stringify(
     {
       app: 'lazy-mood-kitchen',
-      version: 3.5,
+      version: 4.0,
       exportedAt: new Date().toISOString(),
       data: store,
     },

@@ -214,4 +214,18 @@ export const KITCHEN_BADGES = [
     desc: '收藏至少 3 道心头好食谱',
     check: (stats) => stats.favoritesCount >= 3,
   },
+  {
+    id: 'week-chef',
+    icon: '🔥',
+    name: '一周人间烟火',
+    desc: '累计亲手做过 7 顿治愈热饭',
+    check: (stats) => stats.totalCooked >= 7,
+  },
+  {
+    id: 'all-rounder',
+    icon: '🏆',
+    name: '全能省锅达人',
+    desc: '体验过至少 3 个不同洗锅等级',
+    check: (stats) => stats.distinctLevels >= 3,
+  },
 ];

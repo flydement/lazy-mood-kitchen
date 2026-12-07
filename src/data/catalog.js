@@ -446,6 +446,62 @@ export function getRecipeAppliance(recipe) {
   return recipe.level <= 2 ? '一口小锅' : '不粘平底锅';
 }
 
+export const APPLIANCE_FILTERS = [
+  '全部厨具',
+  '微波炉',
+  '电饭煲',
+  '小奶锅',
+  '不粘平底锅',
+  '免开火 / 开水焖',
+];
+
+export const DIETARY_FILTERS = [
+  { id: 'no_spicy', label: '不吃辣', desc: '过滤辣酱/泡菜/麻辣风味' },
+  { id: 'vegetarian', label: '蛋奶素', desc: '仅看无肉蛋奶豆蔬食' },
+  { id: 'no_microwave', label: '无微波炉', desc: '排除需要微波炉的菜谱' },
+  { id: 'under_10min', label: '10分钟内', desc: '极速出锅不等待' },
+];
+
+export const FRIDGE_PRESETS = [
+  { id: 'rental', label: '租房标配', items: ['鸡蛋', '挂面', '番茄', '青菜'] },
+  { id: 'freezer', label: '冷冻囤货', items: ['肥牛卷', '冻饺子', '金针菇', '速冻馄饨'] },
+  { id: 'fitness', label: '轻食减脂', items: ['鸡胸肉', '西兰花', '嫩豆腐', '魔芋丝'] },
+  { id: 'midnight', label: '深夜放纵', items: ['方便面', '芝士片', '午餐肉', '泡菜'] },
+];
+
+const MEAT_CORE_SET = new Set([
+  '午餐肉', '肥牛卷', '肥羊卷', '火腿肠', '培根', '五花肉', '广式腊肠',
+  '鸡胸肉', '鸡腿肉', '鸡翅', '肉末', '卤牛肉', '牛肉丸', '虾仁',
+  '蟹柳', '巴沙鱼', '金枪鱼罐头', '鸭血', '冻饺子', '速冻馄饨',
+]);
+
+const SPICY_CORE_SET = new Set([
+  '老干妈', '韩式辣酱', '豆瓣酱', '泡菜', '辣椒面',
+]);
+
+export function recipeMatchesFilters(recipe, filters = []) {
+  if (!filters || filters.length === 0) return true;
+  const cores = recipe.coreIngredients || [];
+  const titleSub = `${recipe.title || ''} ${recipe.subtitle || ''} ${recipe.categoryTag || ''}`;
+
+  for (const f of filters) {
+    if (f === 'no_spicy') {
+      if (cores.some((c) => SPICY_CORE_SET.has(c))) return false;
+      if (/(麻辣|香辣|酸辣|甜辣|辣酱|椒麻|打抛)/.test(titleSub)) return false;
+    } else if (f === 'vegetarian') {
+      if (cores.some((c) => MEAT_CORE_SET.has(c))) return false;
+      if (/(肥牛|肥羊|鸡|肉|虾|鱼|培根|腊肠|鸭血|饺子|馄饨|午餐肉|金枪鱼)/.test(recipe.title || '')) {
+        return false;
+      }
+    } else if (f === 'no_microwave') {
+      if (getRecipeAppliance(recipe) === '微波炉') return false;
+    } else if (f === 'under_10min') {
+      if ((recipe.prepMinutes || 10) > 10) return false;
+    }
+  }
+  return true;
+}
+
 export const RECIPES = [
   {
     "id": "microwave-steamed-egg-tofu",

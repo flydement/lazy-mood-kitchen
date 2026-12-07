@@ -39,6 +39,10 @@ const PATHS = {
   arrowLeft: '<path d="M19 12H5M10.5 6.5 5 12l5.5 5.5"/>',
   soundwave: '<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',
   awake: '<circle cx="12" cy="12" r="3.5"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2.5 4h2.8l2.2 11a1.5 1.5 0 0 0 1.5 1.2h8.8a1.5 1.5 0 0 0 1.4-1.1l1.8-7.1H6.2"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.5-4.6L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.6L20 16"/><path d="M20 20v-4h-4"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+  trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
 };
 
 export function svgIcon(name, { size = 16, className = '' } = {}) {

@@ -23,6 +23,7 @@
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&family=Noto+Serif+SC:wght@600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles/tokens.css" />
   <link rel="stylesheet" href="styles/main.css" />
 </head>
@@ -71,6 +72,17 @@
           <strong id="headerPotsSaved">0</strong>
           <span>锅</span>
         </div>
+
+        <button
+          id="shoppingListBtn"
+          class="tool-icon-btn tool-cart-btn"
+          type="button"
+          title="打开买菜清单"
+          aria-label="打开买菜清单"
+        >
+          <svg class="ui-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2.5 4h2.8l2.2 11a1.5 1.5 0 0 0 1.5 1.2h8.8a1.5 1.5 0 0 0 1.4-1.1l1.8-7.1H6.2"/></svg>
+          <span id="headerShopCount" class="cart-dot-badge" style="display:none;">0</span>
+        </button>
 
         <div class="ambient-wrap">
           <button
@@ -142,6 +154,15 @@
             <div id="moodPills" class="mood-pills" role="group" aria-label="情绪标签"></div>
           </div>
 
+          <!-- 饮食忌口与厨具偏好 -->
+          <div class="wb-section">
+            <div class="wb-section-head">
+              <h2 class="wb-section-title"><span class="step-badge">★</span>忌口与厨具偏好</h2>
+              <span class="wb-hint">可选过滤</span>
+            </div>
+            <div id="dietaryFilters" class="dietary-pills" role="group" aria-label="饮食忌口与厨具过滤"></div>
+          </div>
+
           <!-- 03 冰箱残局 -->
           <div class="wb-section">
             <div class="wb-section-head">
@@ -164,6 +185,7 @@
             </form>
 
             <div id="selectedTray" class="selected-tray" aria-live="polite"></div>
+            <div id="fridgePresetsRow" class="fridge-presets-row" aria-label="常见冰箱一键填入"></div>
             <div id="ingCatTabs" class="ing-cat-tabs" role="tablist"></div>
             <div id="ingPool" class="ing-pool" role="tabpanel"></div>
           </div>
@@ -203,7 +225,7 @@
       </div>
     </section>
 
-    <!-- ==================== 视图二：32 道低洗锅菜谱库 ==================== -->
+    <!-- ==================== 视图二：72 道低洗锅菜谱库 ==================== -->
     <section id="view-catalog" class="view-panel" aria-label="全部低洗锅食谱库">
       <div class="catalog-toolbar">
         <div class="catalog-search-row">
@@ -221,6 +243,7 @@
           </select>
         </div>
         <div id="catalogLevelFilters" class="catalog-filters-row"></div>
+        <div id="catalogApplianceFilters" class="catalog-filters-row"></div>
         <div id="catalogMoodFilters" class="catalog-filters-row"></div>
       </div>
 
@@ -266,6 +289,7 @@
       </div>
 
       <div id="statsGrid" class="stats-grid"></div>
+      <div id="levelBreakdownCard" class="level-breakdown-card" style="display:none;"></div>
 
       <h3 class="block-title" style="margin-bottom:12px;">厨房松弛徽章墙</h3>
       <div id="badgeGrid" class="badge-grid"></div>
@@ -369,6 +393,37 @@
           <a id="downloadCardLink" class="btn btn-primary" download="lazy-mood-recipe.png">下载高清 PNG</a>
           <button id="copyCardImgBtn" class="btn btn-soft" type="button">复制图片</button>
           <button id="copyRecipeTextBtn" class="btn btn-mint" type="button">复制纯文本食谱</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 买菜清单弹窗 ==================== -->
+  <div id="shoppingModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shoppingModalTitle" aria-hidden="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="shoppingModalTitle" style="margin:0; font-size:1.06rem; font-weight:800;">🛒 我的买菜清单</h2>
+        <button id="closeShoppingModalBtn" class="tool-icon-btn" type="button" aria-label="关闭买菜清单">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="addShopItemForm" class="custom-ing-form" autocomplete="off" style="margin-bottom:14px;">
+          <label for="addShopItemInput" class="sr-only">手动添加待买食材</label>
+          <input
+            id="addShopItemInput"
+            class="text-input"
+            type="text"
+            placeholder="顺手加一样想买的，如：小葱、鸡蛋、肥牛卷"
+            maxlength="36"
+          />
+          <button class="btn btn-primary btn-sm" type="submit">加入</button>
+        </form>
+        <div id="shoppingListContainer" class="shopping-list-wrap"></div>
+        <div class="shopping-modal-foot">
+          <button id="copyShoppingListBtn" class="btn btn-primary btn-sm" type="button">复制待买清单</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="clearCheckedShopBtn" class="btn btn-outline btn-sm" type="button">清掉已勾选</button>
+            <button id="clearAllShopBtn" class="btn btn-ghost btn-sm" type="button">全部清空</button>
+          </div>
         </div>
       </div>
     </div>

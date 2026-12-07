@@ -4,6 +4,7 @@ import {
   INGREDIENT_CATEGORIES,
   INGREDIENT_ALIASES,
   RECIPES,
+  recipeMatchesFilters,
 } from '../data/catalog.js';
 
 const ALL_CATALOG_INGREDIENTS = new Set(
@@ -166,9 +167,13 @@ export function generateLeftoverFormula({
   moods = [],
   ingredients = [],
   customIngredients = [],
+  filters = [],
 }) {
-  const activeMood = moods[0] || (level === 1 ? 'gentle' : 'carb');
-  const sauce = SAUCE_PRESETS[activeMood] || SAUCE_PRESETS.bold;
+  const noSpicy = filters.includes('no_spicy');
+  const noMicrowave = filters.includes('no_microwave');
+  const rawMood = moods[0] || (level === 1 ? 'gentle' : 'carb');
+  const activeMood = noSpicy && rawMood === 'bold' ? 'fresh' : rawMood;
+  const sauce = SAUCE_PRESETS[activeMood] || SAUCE_PRESETS.gentle;
   const lvlInfo = LAZY_LEVELS.find((l) => l.level === level) || LAZY_LEVELS[1];
 
   const allFoods = ingredients.filter((item) => !isSauceLike(item));
@@ -185,10 +190,11 @@ export function generateLeftoverFormula({
   const hasCarb = groups.carb.length > 0;
   const hasCooked = groups.cookedLeftover.length > 0;
 
-  // 判断 Lv.1 是否更适合免开火凉拌（如选了「清爽解腻」或全是适合凉拌的食材如黄瓜）
+  // 判断 Lv.1 是否更适合免开火凉拌（如选了「清爽解腻」「无微波炉」或全是适合凉拌的食材）
   const isColdSalad =
     level === 1 &&
-    (activeMood === 'fresh' ||
+    (noMicrowave ||
+      activeMood === 'fresh' ||
       (featured.length > 0 &&
         featured.every((item) => COLD_FRIENDLY_KEYWORDS.some((k) => item.includes(k))) &&
         featured.some((item) => item.includes('黄瓜') || item.includes('生菜'))));
@@ -483,22 +489,31 @@ export function scoreSingleRecipe(recipe, { level = 2, moods = [], ingredients =
 /**
  * 智能匹配排序引擎（严格尊重洗锅底线，永不越级强推多洗锅菜谱）
  */
-export function matchRecipes({ level = 2, moods = [], ingredients = [], customIngredients = [] }) {
-  const ctx = { level, moods, ingredients, customIngredients };
-  const allScored = RECIPES.map((recipe) => scoreSingleRecipe(recipe, ctx));
+export function matchRecipes({
+  level = 2,
+  moods = [],
+  ingredients = [],
+  customIngredients = [],
+  filters = [],
+}) {
+  const ctx = { level, moods, ingredients, customIngredients, filters };
+  const eligibleRecipes = RECIPES.filter((r) => recipeMatchesFilters(r, filters));
+  const allScored = eligibleRecipes.map((recipe) => scoreSingleRecipe(recipe, ctx));
   allScored.sort((a, b) => b.score - a.score);
 
   // 严格按用户洗锅底线筛选主推与备选池
   const withinLevel = allScored.filter((s) => s.recipe.level <= level);
   const aboveLevel = allScored.filter((s) => s.recipe.level > level);
 
-  const topMatch = withinLevel[0] || allScored[0];
+  const topMatch = withinLevel[0] || null;
   const hasUnmatchedCustom =
-    customIngredients.length > 0 && topMatch.matchedCustomCount < customIngredients.length;
+    customIngredients.length > 0 &&
+    (!topMatch || topMatch.matchedCustomCount < customIngredients.length);
   const nonSauceIngs = ingredients.filter((i) => !isSauceLike(i));
   const poorIngredientCoverage =
-    nonSauceIngs.length >= 2 && topMatch.matchedCore.length === 0 && topMatch.matchedOpt.length <= 1;
-  const shouldTriggerFormula = hasUnmatchedCustom || poorIngredientCoverage;
+    !topMatch ||
+    (nonSauceIngs.length >= 2 && topMatch.matchedCore.length === 0 && topMatch.matchedOpt.length <= 1);
+  const shouldTriggerFormula = !topMatch || hasUnmatchedCustom || poorIngredientCoverage;
 
   // 如果用户有食材刚好高度命中高一档洗锅等级，提供温和可选提示（绝不自动越级替换主推）
   let higherLevelHint = null;
@@ -507,7 +522,7 @@ export function matchRecipes({ level = 2, moods = [], ingredients = [], customIn
     if (
       bestHigher.recipe.level === level + 1 &&
       bestHigher.matchedCore.length >= 2 &&
-      bestHigher.matchedCore.length > topMatch.matchedCore.length
+      (!topMatch || bestHigher.matchedCore.length > topMatch.matchedCore.length)
     ) {
       higherLevelHint = bestHigher;
     }
@@ -522,11 +537,13 @@ export function matchRecipes({ level = 2, moods = [], ingredients = [], customIn
     matchedOpt: [],
     missingCore: [],
     matchedMoods: moods,
-    matchReason: '按现有边角料实时合成',
+    matchReason: '按现有条件实时合成',
     isFormulaResult: true,
-    formulaReason: hasUnmatchedCustom
-      ? `检测到你的特别食材「${customIngredients.join('、')}」，已自动启用万能公式`
-      : '当前食材组合较特别，已为你实时合成专属一锅万能公式',
+    formulaReason: !topMatch
+      ? '当前洗锅底线与忌口筛选下暂无现成菜谱，已为你实时合成专属一锅万能公式'
+      : hasUnmatchedCustom
+        ? `检测到你的特别食材「${customIngredients.join('、')}」，已自动启用万能公式`
+        : '当前食材组合较特别，已为你实时合成专属一锅万能公式',
   };
 
   const results = shouldTriggerFormula

@@ -13,6 +13,7 @@ import {
 import {
   QUICK_RESCUE_PRESETS,
   SAUCE_LAB_FORMULAS,
+  LAZY_KITCHEN_HACKS,
   KITCHEN_BADGES,
 } from './data/sauces.js';
 import {
@@ -21,6 +22,7 @@ import {
   generateLeftoverFormula,
   scaleIngredientLine,
   resolveIngredientInput,
+  parseDishCost,
   estimateTakeoutSavings,
 } from './engine/matcher.js';
 import {
@@ -66,8 +68,9 @@ const catalogFilters = {
   sort: 'level',
 };
 
-// Sauce lab multiplier
+// Sauce lab multiplier & heat filter
 let sauceMultiplier = 1;
+let sauceHeatFilter = '全部';
 
 // Diary UI state
 let diaryShowAll = false;
@@ -191,6 +194,7 @@ function switchView(view, { updateHash = true } = {}) {
   });
   if (view === 'studio') renderActiveRecipe();
   if (view === 'catalog') renderCatalog();
+  if (view === 'plan') renderWeeklyPlan();
   if (view === 'sauces') renderSauceLab();
   if (view === 'diary') renderDiaryView();
   if (updateHash) {
@@ -946,10 +950,195 @@ function renderCatalog() {
 }
 
 /* ==========================================================================
-   视图三：黄金万能酱汁实验室
+   视图三：一周少洗锅治愈菜单（周一至周日）
+   ========================================================================== */
+const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
+function getPlanEligiblePool() {
+  const primary = RECIPES.filter(
+    (r) => r.level <= store.level && recipeMatchesFilters(r, store.filters)
+  );
+  if (primary.length >= 7) return primary;
+  const relaxed = RECIPES.filter((r) => recipeMatchesFilters(r, store.filters));
+  return relaxed.length >= 7 ? relaxed : RECIPES;
+}
+
+function generateWeeklyPlan({ silent = false } = {}) {
+  const prevBadges = getUnlockedBadgeIds(computeKitchenStats(store), KITCHEN_BADGES);
+  const pool = [...getPlanEligiblePool()];
+  // Fisher-Yates 洗牌，保证 7 天不重样且尽量均衡洗锅等级与厨具
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  store.weeklyPlan = pool.slice(0, 7).map((r) => r.id);
+  saveStore(store);
+  renderWeeklyPlan();
+  if (!silent) {
+    showToast('已为你排好本周 7 天不重样少洗锅菜单！');
+    checkNewBadges(prevBadges);
+  }
+}
+
+function swapWeeklyPlanDay(dayIdx) {
+  const pool = getPlanEligiblePool();
+  const currentIds = new Set(store.weeklyPlan || []);
+  const candidates = pool.filter((r) => !currentIds.has(r.id));
+  const pickPool = candidates.length > 0 ? candidates : pool;
+  if (pickPool.length === 0) return;
+  const picked = pickPool[Math.floor(Math.random() * pickPool.length)];
+  store.weeklyPlan[dayIdx] = picked.id;
+  saveStore(store);
+  renderWeeklyPlan();
+  showToast(`${WEEKDAY_LABELS[dayIdx]} 已换为：${picked.title}`);
+}
+
+function getWeeklyPlanRecipes() {
+  if (!Array.isArray(store.weeklyPlan) || store.weeklyPlan.length < 7) {
+    generateWeeklyPlan({ silent: true });
+  }
+  return (store.weeklyPlan || [])
+    .map((id) => RECIPES.find((r) => r.id === id))
+    .filter(Boolean);
+}
+
+function renderWeeklyPlan() {
+  const recipes = getWeeklyPlanRecipes();
+  const totalPots = recipes.reduce((acc, r) => acc + (r.potsSaved || 2), 0);
+  const totalCost = recipes.reduce((acc, r) => acc + parseDishCost(r.estimatedCost), 0);
+  const totalSavedYuan = recipes.reduce((acc, r) => acc + estimateTakeoutSavings(r.estimatedCost), 0);
+  const totalMinutes = totalPots * 6;
+
+  const summaryEl = document.getElementById('weeklyPlanSummary');
+  if (summaryEl) {
+    summaryEl.innerHTML = `
+      <div class="stat-card is-mint">
+        <div class="stat-label">本周预计少洗</div>
+        <div class="stat-value">${totalPots} 口锅</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">预计洗碗省时</div>
+        <div class="stat-value">${totalMinutes} 分钟</div>
+      </div>
+      <div class="stat-card is-mint">
+        <div class="stat-label">7 顿食材总估算</div>
+        <div class="stat-value">约 ¥${totalCost}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">对比外卖约省</div>
+        <div class="stat-value">¥${totalSavedYuan}</div>
+      </div>
+    `;
+  }
+
+  const jsDay = new Date().getDay(); // 0=Sun, 1=Mon...
+  const todayIdx = jsDay === 0 ? 6 : jsDay - 1;
+
+  const grid = document.getElementById('weeklyPlanGrid');
+  if (!grid) return;
+  grid.innerHTML = recipes
+    .map((r, idx) => {
+      const isToday = idx === todayIdx;
+      const appliance = getRecipeAppliance(r);
+      const coreText = (r.coreIngredients || []).slice(0, 3).join('、') || '家常食材';
+      return `
+      <article class="plan-day-card ${isToday ? 'is-today' : ''}">
+        <div class="plan-day-head">
+          <span class="plan-day-label">
+            ${WEEKDAY_LABELS[idx]}
+            ${isToday ? '<span class="plan-today-tag">今天</span>' : ''}
+          </span>
+          <span class="wb-hint">Lv.${r.level} · ${r.prepMinutes}分</span>
+        </div>
+        <div class="plan-day-media">
+          <button class="dish-card-open-hit" data-open-plan-recipe="${escapeHtml(r.id)}" type="button" aria-label="打开 ${escapeHtml(r.title)}">
+            <img src="${escapeHtml(r.cover)}" alt="${escapeHtml(r.title)}" loading="lazy" decoding="async" />
+          </button>
+        </div>
+        <div class="plan-day-body">
+          <button class="plan-day-title" data-open-plan-recipe="${escapeHtml(r.id)}" type="button">${escapeHtml(r.title)}</button>
+          <div class="plan-day-meta">${escapeHtml(appliance)} · ${escapeHtml(r.dishCost)} · ${escapeHtml(r.estimatedCost)}</div>
+          <div class="plan-day-ings">核心料：${escapeHtml(coreText)}</div>
+          <div class="plan-day-actions">
+            <button class="btn btn-ghost btn-sm" data-swap-plan-day="${idx}" type="button">${svgIcon('refresh', { size: 13 })} 换一道</button>
+            <button class="btn btn-primary btn-sm" data-open-plan-recipe="${escapeHtml(r.id)}" type="button">去做</button>
+          </div>
+        </div>
+      </article>
+    `;
+    })
+    .join('');
+}
+
+function addWeeklyPlanToShopping() {
+  const recipes = getWeeklyPlanRecipes();
+  const haveSet = new Set(store.ingredients || []);
+  const ingMap = new Map();
+  recipes.forEach((r, idx) => {
+    (r.coreIngredients || []).forEach((ing) => {
+      if (haveSet.has(ing)) return;
+      if (!ingMap.has(ing)) ingMap.set(ing, []);
+      ingMap.get(ing).push(WEEKDAY_LABELS[idx]);
+    });
+  });
+
+  let added = 0;
+  ingMap.forEach((days, name) => {
+    const exists = store.shoppingList.some((it) => it.name === name && !it.checked);
+    if (!exists) {
+      store.shoppingList.unshift({
+        id: `shop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        fromRecipe: `周菜单（${days.join('/')}）`,
+        checked: false,
+      });
+      added += 1;
+    }
+  });
+  saveStore(store);
+  updateHeaderBadges();
+  if (added > 0) {
+    showToast(`已把本周 ${added} 样待买核心食材加入买菜清单！`);
+  } else {
+    showToast('本周核心食材都已在买菜清单或冰箱里啦！');
+  }
+}
+
+function copyWeeklyPlanText() {
+  const recipes = getWeeklyPlanRecipes();
+  const totalPots = recipes.reduce((acc, r) => acc + (r.potsSaved || 2), 0);
+  const text =
+    `📅 【一锅治愈所 · 一周少洗锅菜单】（预计少洗 ${totalPots} 口锅）\n` +
+    recipes
+      .map(
+        (r, i) =>
+          `${WEEKDAY_LABELS[i]}：${r.title}（Lv.${r.level} · ${r.prepMinutes}分 · ${r.dishCost}）`
+      )
+      .join('\n');
+  copyText(text, '已复制本周 7 天少洗锅菜单！');
+}
+
+/* ==========================================================================
+   视图四：黄金万能酱汁实验室（10 款）与少洗锅黑科技
    ========================================================================== */
 function renderSauceLab() {
-  document.getElementById('sauceGrid').innerHTML = SAUCE_LAB_FORMULAS.map((s) => {
+  const heatTabs = ['全部', '不辣', '微辣', '过瘾辣'];
+  const filterEl = document.getElementById('sauceHeatFilters');
+  if (filterEl) {
+    filterEl.innerHTML = heatTabs
+      .map(
+        (h) =>
+          `<button class="filter-pill ${sauceHeatFilter === h ? 'is-active' : ''}" data-sauce-heat="${h}" type="button">${h === '全部' ? `全部酱汁 (${SAUCE_LAB_FORMULAS.length})` : h}</button>`
+      )
+      .join('');
+  }
+
+  const visibleSauces =
+    sauceHeatFilter === '全部'
+      ? SAUCE_LAB_FORMULAS
+      : SAUCE_LAB_FORMULAS.filter((s) => s.heat === sauceHeatFilter);
+
+  document.getElementById('sauceGrid').innerHTML = visibleSauces.map((s) => {
     const relatedRecipes = (s.relatedRecipeIds || [])
       .map((id) => RECIPES.find((r) => r.id === id))
       .filter(Boolean);
@@ -1002,6 +1191,19 @@ function renderSauceLab() {
     </article>
   `;
   }).join('');
+
+  const hacksEl = document.getElementById('lazyHacksGrid');
+  if (hacksEl) {
+    hacksEl.innerHTML = LAZY_KITCHEN_HACKS.map(
+      (h) => `
+      <article class="hack-card">
+        <span class="hack-badge">${escapeHtml(h.badge)}</span>
+        <h4 class="hack-title">${escapeHtml(h.title)}</h4>
+        <p class="hack-desc">${escapeHtml(h.desc)}</p>
+      </article>
+    `
+    ).join('');
+  }
 }
 
 /* ==========================================================================
@@ -1596,7 +1798,7 @@ function applyInitialHash() {
       return true;
     }
   }
-  if (['studio', 'catalog', 'sauces', 'diary'].includes(rawHash)) {
+  if (['studio', 'catalog', 'plan', 'sauces', 'diary'].includes(rawHash)) {
     switchView(rawHash, { updateHash: false });
     return rawHash !== 'studio';
   }
@@ -2030,7 +2232,30 @@ function bindEvents() {
     if (r) selectRecipeIntoStudio(r);
   });
 
+  // 一周少洗锅菜单事件
+  document.getElementById('regenWeeklyPlanBtn')?.addEventListener('click', () => generateWeeklyPlan());
+  document.getElementById('addPlanToShopBtn')?.addEventListener('click', addWeeklyPlanToShopping);
+  document.getElementById('copyWeeklyPlanBtn')?.addEventListener('click', copyWeeklyPlanText);
+  document.getElementById('weeklyPlanGrid')?.addEventListener('click', (e) => {
+    const swapBtn = e.target.closest('[data-swap-plan-day]');
+    if (swapBtn) {
+      swapWeeklyPlanDay(Number(swapBtn.dataset.swapPlanDay));
+      return;
+    }
+    const openBtn = e.target.closest('[data-open-plan-recipe]');
+    if (openBtn) {
+      const r = RECIPES.find((x) => x.id === openBtn.dataset.openPlanRecipe);
+      if (r) selectRecipeIntoStudio(r);
+    }
+  });
+
   // 酱汁实验室
+  document.getElementById('sauceHeatFilters')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sauce-heat]');
+    if (!b) return;
+    sauceHeatFilter = b.dataset.sauceHeat || '全部';
+    renderSauceLab();
+  });
   document.getElementById('sauceServingSwitch').addEventListener('click', (e) => {
     const b = e.target.closest('[data-sauce-mult]');
     if (!b) return;

@@ -1,6 +1,6 @@
 /**
- * 本地治愈食记、收藏、主题、饮食偏好、买菜清单与成就统计存储引擎（v4.0）
- * 兼容旧版 v1/v3 localStorage 数据并平滑升级
+ * 本地治愈食记、收藏、主题、饮食偏好、买菜清单、周计划与成就统计存储引擎（v5.0）
+ * 兼容旧版 v1/v3/v4 localStorage 数据并平滑升级
  */
 
 const STORAGE_KEY = 'lazy_mood_kitchen_v3';
@@ -10,7 +10,7 @@ const DEFAULT_STATE = {
   theme: 'light', // 'light' (瓷白小馆) | 'dark' (深夜食堂)
   level: 2,
   moods: ['soup'],
-  filters: [], // e.g. ['no_spicy', 'vegetarian', 'no_microwave', 'under_10min']
+  filters: [], // e.g. ['no_spicy', 'vegetarian', 'low_cal', 'no_microwave', 'under_10min']
   ingredients: [],
   customIngredients: [],
   servings: 1,
@@ -19,11 +19,12 @@ const DEFAULT_STATE = {
   favorites: [], // array of recipe objects
   diary: [], // array of cooked log entries
   shoppingList: [], // array of { id, name, fromRecipe, checked }
+  weeklyPlan: [], // array of 7 recipe IDs for Mon–Sun
   totalPotsSaved: 0,
   legacyPotsOffset: 0,
 };
 
-const VALID_FILTERS = new Set(['no_spicy', 'vegetarian', 'no_microwave', 'under_10min']);
+const VALID_FILTERS = new Set(['no_spicy', 'vegetarian', 'low_cal', 'no_microwave', 'under_10min']);
 
 function sanitizeStore(parsed) {
   const base = structuredClone(DEFAULT_STATE);
@@ -69,6 +70,9 @@ function sanitizeStore(parsed) {
     favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
     diary,
     shoppingList,
+    weeklyPlan: Array.isArray(parsed.weeklyPlan)
+      ? parsed.weeklyPlan.filter((id) => typeof id === 'string' && id.trim()).slice(0, 7)
+      : [],
     legacyPotsOffset,
     totalPotsSaved: diaryPots + legacyPotsOffset,
   };
@@ -117,6 +121,10 @@ export function computeKitchenStats(store) {
   const formulaUsed =
     diary.filter((d) => d.isFormula).length +
     (store.favorites || []).filter((f) => f.isFormula).length;
+  const airfryerCount =
+    diary.filter((d) => String(d.recipeId || '').startsWith('airfryer-') || String(d.title || '').includes('空气炸锅')).length +
+    (store.favorites || []).filter((f) => String(f.id || '').startsWith('airfryer-') || String(f.title || '').includes('空气炸锅')).length;
+  const hasWeeklyPlan = Array.isArray(store.weeklyPlan) && store.weeklyPlan.length >= 7;
 
   const levelCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
   const cookedByRecipe = {};
@@ -132,6 +140,8 @@ export function computeKitchenStats(store) {
     dishMinutesSaved,
     takeoutMoneySaved,
     lv1Cooked,
+    airfryerCount,
+    hasWeeklyPlan,
     formulaUsed,
     distinctLevels,
     levelCounts,
@@ -149,7 +159,7 @@ export function exportKitchenBackup(store) {
   return JSON.stringify(
     {
       app: 'lazy-mood-kitchen',
-      version: 4.0,
+      version: 5.0,
       exportedAt: new Date().toISOString(),
       data: store,
     },

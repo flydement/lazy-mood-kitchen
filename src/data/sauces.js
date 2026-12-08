@@ -1,5 +1,5 @@
 /**
- * 黄金万能酱汁实验室、1秒救命场景与少洗锅成就徽章配置
+ * 黄金万能酱汁实验室（10 款）、1 秒救命场景（8 大高频）、懒人少洗锅黑科技（8 条）与松弛成就徽章（12 枚）
  */
 
 export const QUICK_RESCUE_PRESETS = [
@@ -12,6 +12,16 @@ export const QUICK_RESCUE_PRESETS = [
     level: 1,
     moods: ['gentle', 'soup'],
     ingredients: ['鸡蛋', '嫩豆腐'],
+  },
+  {
+    id: 'airfryer-zero-wash',
+    icon: '🔥',
+    svgIcon: 'sparkle',
+    title: '空气炸锅 · 垫纸免洗',
+    desc: '铺张硅油纸，吃完0洗锅',
+    level: 1,
+    moods: ['crispy'],
+    ingredients: ['鸡翅', '土豆'],
   },
   {
     id: 'rainy-soup',
@@ -63,6 +73,16 @@ export const QUICK_RESCUE_PRESETS = [
     moods: ['fresh'],
     ingredients: ['黄瓜', '嫩豆腐', '粉丝'],
   },
+  {
+    id: 'high-protein-fit',
+    icon: '💪',
+    svgIcon: 'heart',
+    title: '高蛋白 · 轻卡续命',
+    desc: '热乎低脂不寡淡，减脂也香',
+    level: 2,
+    moods: ['fresh', 'gentle'],
+    ingredients: ['巴沙鱼', '番茄', '嫩豆腐'],
+  },
 ];
 
 export const SAUCE_LAB_FORMULAS = [
@@ -73,7 +93,7 @@ export const SAUCE_LAB_FORMULAS = [
     mood: '咸甜焦香 · 零失手',
     heat: '不辣',
     bestFor: '肥牛、鸡胸、豆腐、口蘑、一切隔夜菜一锅焖',
-    relatedRecipeIds: ['crispy-skin-chicken-teriyaki', 'onion-beef-rice-bowl', 'rice-cooker-tomato-rice'],
+    relatedRecipeIds: ['crispy-skin-chicken-teriyaki', 'onion-beef-rice-bowl', 'pan-teriyaki-beef-udon'],
     items: [
       { name: '生抽', amount: 2, unit: '勺' },
       { name: '蚝油', amount: 1, unit: '勺' },
@@ -107,8 +127,8 @@ export const SAUCE_LAB_FORMULAS = [
     tag: '一锅汤面 / 肥牛金针菇锅',
     mood: '酸甜暖胃 · 喝到见底',
     heat: '不辣',
-    bestFor: '肥牛卷、嫩豆腐、冻饺子、面条、娃娃菜',
-    relatedRecipeIds: ['one-pot-tomato-beef-noodles', 'golden-tomato-shrimp-tofu-pot', 'microwave-cheese-baked-rice'],
+    bestFor: '肥牛卷、巴沙鱼、嫩豆腐、冻饺子、面条、娃娃菜',
+    relatedRecipeIds: ['one-pot-tomato-beef-noodles', 'one-pot-tomato-basa-tofu', 'golden-tomato-shrimp-tofu-pot'],
     items: [
       { name: '番茄酱', amount: 2, unit: '勺' },
       { name: '熟透大番茄（切丁）', amount: 1, unit: '个' },
@@ -121,11 +141,11 @@ export const SAUCE_LAB_FORMULAS = [
   {
     id: 'korean-sweet-spicy',
     name: '韩式甜辣拉丝锅底',
-    tag: '部队锅 / 年糕 / 方便面',
+    tag: '部队锅 / 年糕 / 方便面 / 烤冷面',
     mood: '甜辣过瘾 · 深夜碳水',
-    heat: '中辣',
-    bestFor: '方便面、年糕、芝士片、午餐肉、包菜',
-    relatedRecipeIds: ['korean-spicy-cheese-ramen', 'sweet-spicy-rice-cake-pot'],
+    heat: '过瘾辣',
+    bestFor: '方便面、年糕、芝士片、午餐肉、包菜、鸡腿肉',
+    relatedRecipeIds: ['korean-spicy-cheese-ramen', 'sweet-spicy-rice-cake-pot', 'pan-korean-cheese-corn-chicken'],
     items: [
       { name: '韩式辣酱', amount: 1.5, unit: '勺' },
       { name: '番茄酱', amount: 1, unit: '勺' },
@@ -141,8 +161,8 @@ export const SAUCE_LAB_FORMULAS = [
     tag: '免开火凉拌 / 虾仁豆腐',
     mood: '清新解腻 · 低卡轻负担',
     heat: '微辣',
-    bestFor: '白灼虾仁、嫩豆腐、拍黄瓜、鸡胸肉丝、粉丝',
-    relatedRecipeIds: ['smashed-cucumber-tofu-salad', 'crispy-tofu-skin-rolls', 'thai-basil-minced-pork-rice'],
+    bestFor: '白灼虾仁、嫩豆腐、拍黄瓜、鸡胸肉丝、魔芋丝',
+    relatedRecipeIds: ['smashed-cucumber-tofu-salad', 'no-fire-cold-chicken-cucumber-noodles', 'crispy-tofu-skin-rolls'],
     items: [
       { name: '生抽', amount: 2, unit: '勺' },
       { name: '米醋或青柠汁', amount: 2, unit: '勺' },
@@ -159,7 +179,7 @@ export const SAUCE_LAB_FORMULAS = [
     mood: '绵密治愈 · 西餐平替',
     heat: '不辣',
     bestFor: '培根、口蘑、虾仁、玉米粒、意面、隔夜米饭',
-    relatedRecipeIds: ['creamy-mushroom-bacon-pasta', 'garlic-butter-shrimp-cabbage', 'sweet-potato-cheese-skillet'],
+    relatedRecipeIds: ['creamy-mushroom-bacon-pasta', 'one-pot-creamy-pumpkin-chicken-risotto', 'pan-butter-basa-creamy-spinach'],
     items: [
       { name: '纯牛奶', amount: 150, unit: 'ml' },
       { name: '芝士片', amount: 1, unit: '片' },
@@ -168,6 +188,125 @@ export const SAUCE_LAB_FORMULAS = [
       { name: '盐', amount: 0.5, unit: '小撮' },
     ],
     tip: '完全不需要淡奶油！牛奶 + 芝士片小火收汁 2 分钟就浓稠丝滑。',
+  },
+  {
+    id: 'sichuan-red-oil',
+    name: '川渝红油麻香拌汁',
+    tag: '口水鸡 / 冒菜 / 酸辣宽粉 / 蘸饺子',
+    mood: '麻辣鲜香 · 一口解压',
+    heat: '过瘾辣',
+    bestFor: '即食鸡胸、拍黄瓜、冻饺子、宽粉、油豆腐泡、藕片',
+    relatedRecipeIds: ['no-fire-mouthwatering-chicken-cucumber', 'hot-water-tofu-puff-spicy-glass-noodles', 'one-pot-sichuan-maocai'],
+    items: [
+      { name: '生抽', amount: 2, unit: '勺' },
+      { name: '陈醋', amount: 1.5, unit: '勺' },
+      { name: '老干妈或辣椒红油', amount: 1.5, unit: '勺' },
+      { name: '花椒油', amount: 0.5, unit: '勺' },
+      { name: '白糖', amount: 0.5, unit: '勺' },
+      { name: '蒜末 + 白芝麻', amount: 1, unit: '勺' },
+    ],
+    tip: '加 1 勺冰水或原汤稀释拌开，挂汁均匀又不呛喉！',
+  },
+  {
+    id: 'japanese-sukiyaki',
+    name: '日式寿喜烧鲜甜锅底',
+    tag: '肥牛暖锅 / 豆腐娃娃菜 / 乌冬',
+    mood: '咸甜醇和 · 冬日暖炉',
+    heat: '不辣',
+    bestFor: '肥牛卷、嫩豆腐、娃娃菜、金针菇、魔芋丝、乌冬面',
+    relatedRecipeIds: ['one-pot-sukiyaki-beef-tofu', 'onion-beef-rice-bowl', 'soy-milk-nabe-pot'],
+    items: [
+      { name: '生抽', amount: 2.5, unit: '勺' },
+      { name: '白糖或蜂蜜', amount: 1, unit: '勺' },
+      { name: '蚝油', amount: 0.5, unit: '勺' },
+      { name: '清水', amount: 250, unit: 'ml' },
+      { name: '黄油（擦锅底增香）', amount: 5, unit: 'g' },
+    ],
+    tip: '不用专门买味淋和清酒，生抽 + 糖 + 少许蚝油煮开白菜菌菇就鲜甜得像日料店！',
+  },
+  {
+    id: 'thai-tomyum-coconut',
+    name: '泰式冬阴功椰香酸辣汤',
+    tag: '一锅泡面 / 虾仁菌菇海鲜锅',
+    mood: '酸辣醇厚 · 瞬间去湿气',
+    heat: '微辣',
+    bestFor: '虾仁、方便面、口蘑、肥牛卷、巴沙鱼、番茄',
+    relatedRecipeIds: ['one-pot-tomyum-shrimp-ramen', 'microwave-coconut-curry-vermicelli'],
+    items: [
+      { name: '冬阴功酱', amount: 1.5, unit: '勺' },
+      { name: '椰浆（或纯牛奶）', amount: 80, unit: 'ml' },
+      { name: '清水', amount: 380, unit: 'ml' },
+      { name: '番茄（切块增酸鲜）', amount: 0.5, unit: '个' },
+    ],
+    tip: '加 80ml 椰浆或纯牛奶是点睛之笔，酸辣柔和到连汤都能喝干。',
+  },
+  {
+    id: 'cantonese-ginger-scallion',
+    name: '广式姜葱蓉百搭蘸料',
+    tag: '白灼虾 / 鸡胸肉 / 拌面 / 煎蛋',
+    mood: '清香咸鲜 · 粤菜灵魂',
+    heat: '不辣',
+    bestFor: '水煮鸡胸肉、白灼虾仁、细挂面、嫩豆腐、溏心煎蛋',
+    relatedRecipeIds: ['one-pot-scallion-soy-noodles', 'one-pot-cantonese-scrambled-egg-shrimp-rice'],
+    items: [
+      { name: '小葱葱花', amount: 3, unit: '勺' },
+      { name: '姜末（越细越好）', amount: 1, unit: '勺' },
+      { name: '食用油（微波叮 45 秒激香）', amount: 2, unit: '勺' },
+      { name: '盐', amount: 0.5, unit: '茶匙' },
+      { name: '生抽（可选）', amount: 0.5, unit: '勺' },
+    ],
+    tip: '懒得起锅烧热油？葱姜加食用油直接放碗里微波炉高火叮 45 秒，瞬间激出满屋葱油香！',
+  },
+];
+
+export const LAZY_KITCHEN_HACKS = [
+  {
+    id: 'scissors-rule',
+    badge: '省洗 2 件',
+    title: '厨房剪刀代替菜刀 + 砧板',
+    desc: '剪鸡腿肉、培根、午餐肉、泡菜、小葱和青菜全部悬空剪进锅/碗里，直接少洗菜刀和案板。',
+  },
+  {
+    id: 'parchment-paper',
+    badge: '0 洗锅神器',
+    title: '空气炸锅垫硅油纸 / 锡纸碗',
+    desc: '烤鸡翅、藕片、巴沙鱼、烤冷面一律铺油纸或锡纸盒，烤完拎纸直接当盘子，吃完一扔零洗碗。',
+  },
+  {
+    id: 'bag-marinate',
+    badge: '手不沾油',
+    title: '保鲜袋抓腌 & 拍黄瓜法',
+    desc: '腌肉、拌粉或拍黄瓜全部装进食品保鲜袋隔袋揉拍，汁水不乱溅，还能省洗一只腌料碗。',
+  },
+  {
+    id: 'egg-coat-rice',
+    badge: '零粘锅',
+    title: '炒饭前先把蛋液拌进冷饭',
+    desc: '蛋液包裹住每一粒隔夜米饭，下锅自然粒粒分明、绝不粘锅底，厨房纸趁热一擦就干净。',
+  },
+  {
+    id: 'paper-wipe',
+    badge: '省时 5 分钟',
+    title: '不粘锅趁余温厨房纸一擦',
+    desc: '煎完蛋、豆腐或肥牛后，趁锅还温热先用厨房纸擦掉浮油，再冲一遍温水，海绵永远不油腻。',
+  },
+  {
+    id: 'microwave-steam',
+    badge: '极速软糯',
+    title: '湿厨房纸裹土豆/红薯叮 5 分钟',
+    desc: '土豆、红薯或贝贝南瓜扎孔裹湿厨房纸微波高火 5 分钟，直接省去 35 分钟蒸烤和一口蒸锅。',
+  },
+  {
+    id: 'lid-as-bowl',
+    badge: '少洗 1 碗',
+    title: '小奶锅配隔热垫直接端锅吃',
+    desc: '煮完番茄肥牛面、部队锅或暖粥直接垫块隔热垫端上桌，热气保温更久还少洗一只大汤碗。',
+  },
+  {
+    id: 'same-pan-zones',
+    badge: '一锅到底',
+    title: '平底锅分区推边法',
+    desc: '先炒蛋或煎虾后别盛出，直接用铲子推到锅一侧，另一侧炒菜最后汇合，省下中间盛菜盘。',
   },
 ];
 
@@ -194,11 +333,25 @@ export const KITCHEN_BADGES = [
     check: (stats) => stats.totalPotsSaved >= 15,
   },
   {
+    id: 'pots-30',
+    icon: '💎',
+    name: '终极省锅传奇',
+    desc: '累计少洗达到 30 口锅',
+    check: (stats) => stats.totalPotsSaved >= 30,
+  },
+  {
     id: 'no-fire',
     icon: '⚡',
     name: '免开火炼金术士',
     desc: '做过至少 1 道 Lv.1 免开火料理',
     check: (stats) => stats.lv1Cooked >= 1,
+  },
+  {
+    id: 'airfryer-king',
+    icon: '🍟',
+    name: '垫纸免洗达人',
+    desc: '做过或收藏至少 1 道空气炸锅菜',
+    check: (stats) => stats.airfryerCount >= 1,
   },
   {
     id: 'formula-chef',
@@ -220,6 +373,20 @@ export const KITCHEN_BADGES = [
     name: '一周人间烟火',
     desc: '累计亲手做过 7 顿治愈热饭',
     check: (stats) => stats.totalCooked >= 7,
+  },
+  {
+    id: 'planner-pro',
+    icon: '📅',
+    name: '周计划松弛官',
+    desc: '生成过自己的「一周少洗锅菜单」',
+    check: (stats) => stats.hasWeeklyPlan,
+  },
+  {
+    id: 'money-saver',
+    icon: '💰',
+    name: '外卖刺客克星',
+    desc: '累计估算省下外卖费满 ¥150',
+    check: (stats) => stats.takeoutMoneySaved >= 150,
   },
   {
     id: 'all-rounder',

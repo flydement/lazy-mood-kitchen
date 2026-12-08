@@ -1,9 +1,10 @@
 /**
- * 一锅治愈所 · Lazy Mood Kitchen v3.6
- * 72 道原创低洗锅治愈食谱库 + 94 种日常冰箱食材 + 全量食材平替与中文俗名词典
+ * 一锅治愈所 · Lazy Mood Kitchen v5.0
+ * 100 道原创低洗锅治愈食谱库 + 110 种日常冰箱食材 + 全量食材平替与中文俗名词典
  */
 
 import { EXTRA_RECIPES } from './recipesExtra.js';
+import { V5_RECIPES } from './recipesV5.js';
 
 export const LAZY_LEVELS = [
   {
@@ -105,7 +106,9 @@ export const INGREDIENT_CATEGORIES = [
       "腐竹",
       "皮蛋",
       "咸鸭蛋",
-      "鹌鹑蛋"
+      "鹌鹑蛋",
+      "油豆腐泡",
+      "椰浆"
     ]
   },
   {
@@ -119,6 +122,8 @@ export const INGREDIENT_CATEGORIES = [
       "意面",
       "米粉",
       "粉丝",
+      "宽粉",
+      "烤冷面",
       "吐司",
       "馒头",
       "手抓饼",
@@ -153,12 +158,16 @@ export const INGREDIENT_CATEGORIES = [
       "玉米粒",
       "白萝卜",
       "冬瓜",
+      "藕片",
       "金针菇",
       "香菇",
       "口蘑",
       "杏鲍菇",
       "木耳",
       "紫菜",
+      "海苔碎",
+      "牛油果",
+      "香蕉",
       "葱姜蒜"
     ]
   },
@@ -178,6 +187,7 @@ export const INGREDIENT_CATEGORIES = [
       "鸡翅",
       "肉末",
       "卤牛肉",
+      "肉松",
       "牛肉丸",
       "虾仁",
       "蟹柳",
@@ -209,7 +219,14 @@ export const INGREDIENT_CATEGORIES = [
       "酸菜",
       "泡菜",
       "辣椒面",
-      "蜂蜜"
+      "蜂蜜",
+      "沙拉酱",
+      "孜然粉",
+      "寿喜烧汁",
+      "冬阴功酱",
+      "花椒油",
+      "白芝麻",
+      "小米辣"
     ]
   }
 ];
@@ -334,6 +351,22 @@ export const INGREDIENT_ALIASES = {
   "酱油": "生抽",
   "龙口粉丝": "粉丝",
   "粉条": "粉丝",
+  "红薯粉": "宽粉",
+  "火锅粉": "宽粉",
+  "油豆腐": "油豆腐泡",
+  "豆泡": "油豆腐泡",
+  "椰奶": "椰浆",
+  "莲藕": "藕片",
+  "海苔": "海苔碎",
+  "鳄梨": "牛油果",
+  "冷面": "烤冷面",
+  "蛋黄酱": "沙拉酱",
+  "美乃滋": "沙拉酱",
+  "孜然": "孜然粉",
+  "藤椒油": "花椒油",
+  "芝麻": "白芝麻",
+  "熟芝麻": "白芝麻",
+  "朝天椒": "小米辣",
   "面包": "吐司",
   "方包": "吐司"
 };
@@ -432,11 +465,29 @@ export const INGREDIENT_SWAPS = {
   "酸菜": ["泡菜", "榨菜 + 1 勺陈醋", "番茄（酸甜风替代）"],
   "泡菜": ["酸菜 + 半勺辣酱", "榨菜 + 老干妈", "番茄 + 辣酱"],
   "辣椒面": ["老干妈", "黑胡椒 + 孜然", "小米辣圈"],
-  "蜂蜜": ["白糖", "冰糖", "雪碧 2 勺"]
+  "蜂蜜": ["白糖", "冰糖", "雪碧 2 勺"],
+  "油豆腐泡": ["腐竹", "老豆腐切块", "千张"],
+  "椰浆": ["纯牛奶 100ml", "淡奶油 + 清水", "无糖豆浆"],
+  "烤冷面": ["手抓饼", "饺子皮叠铺", "宽挂面"],
+  "宽粉": ["龙口粉丝", "年糕条", "魔芋丝"],
+  "藕片": ["土豆薄片", "白萝卜片", "西葫芦"],
+  "牛油果": ["嫩豆腐（补绵密感）", "芝士片", "水煮蛋碎"],
+  "香蕉": ["红薯泥", "贝贝南瓜", "苹果薄片"],
+  "海苔碎": ["紫菜撕碎", "葱花 + 白芝麻", "肉松"],
+  "肉松": ["火腿肠切细丁", "金枪鱼罐头", "海苔碎"],
+  "沙拉酱": ["酸奶 1 勺", "芝士片融化", "蜂蜜少许"],
+  "孜然粉": ["黑胡椒碎", "五香粉 / 椒盐", "辣椒面"],
+  "寿喜烧汁": ["生抽 2 勺 + 白糖 1 勺 + 蚝油 半勺", "照烧汁"],
+  "冬阴功酱": ["番茄酱 2 勺 + 柠檬汁/陈醋 + 辣油", "咖喱块 + 陈醋"],
+  "花椒油": ["香油 + 少许白胡椒", "老干妈辣油", "省略也好吃"],
+  "白芝麻": ["海苔碎", "葱花", "花生碎"],
+  "小米辣": ["老干妈", "辣椒面", "黑胡椒"]
 };
 
 export function getRecipeAppliance(recipe) {
-  const hay = `${recipe.categoryTag || ''} ${recipe.dishCost || ''} ${recipe.title || ''} ${(recipe.steps || []).map((s) => s.text).join(' ')}`;
+  const titleCat = `${recipe.categoryTag || ''} ${recipe.title || ''}`;
+  const hay = `${titleCat} ${recipe.dishCost || ''} ${(recipe.steps || []).map((s) => s.text).join(' ')}`;
+  if (titleCat.includes('空气炸锅') || (recipe.dishCost || '').includes('油纸') || (recipe.dishCost || '').includes('锡纸')) return '空气炸锅';
   if (hay.includes('微波炉')) return '微波炉';
   if (hay.includes('电饭煲')) return '电饭煲';
   if (recipe.level === 1) return '免开火 / 开水焖';
@@ -448,6 +499,7 @@ export function getRecipeAppliance(recipe) {
 
 export const APPLIANCE_FILTERS = [
   '全部厨具',
+  '空气炸锅',
   '微波炉',
   '电饭煲',
   '小奶锅',
@@ -458,41 +510,49 @@ export const APPLIANCE_FILTERS = [
 export const DIETARY_FILTERS = [
   { id: 'no_spicy', label: '不吃辣', desc: '过滤辣酱/泡菜/麻辣风味' },
   { id: 'vegetarian', label: '蛋奶素', desc: '仅看无肉蛋奶豆蔬食' },
+  { id: 'low_cal', label: '轻卡低脂', desc: '优先清爽解腻、高蛋白低负担食谱' },
   { id: 'no_microwave', label: '无微波炉', desc: '排除需要微波炉的菜谱' },
   { id: 'under_10min', label: '10分钟内', desc: '极速出锅不等待' },
 ];
 
 export const FRIDGE_PRESETS = [
   { id: 'rental', label: '租房标配', items: ['鸡蛋', '挂面', '番茄', '青菜'] },
+  { id: 'airfryer', label: '空气炸锅党', items: ['鸡翅', '土豆', '烤冷面', '金针菇'] },
   { id: 'freezer', label: '冷冻囤货', items: ['肥牛卷', '冻饺子', '金针菇', '速冻馄饨'] },
   { id: 'fitness', label: '轻食减脂', items: ['鸡胸肉', '西兰花', '嫩豆腐', '魔芋丝'] },
+  { id: 'overtime', label: '加班续命', items: ['方便面', '金枪鱼罐头', '燕麦片', '紫菜'] },
   { id: 'midnight', label: '深夜放纵', items: ['方便面', '芝士片', '午餐肉', '泡菜'] },
 ];
 
 const MEAT_CORE_SET = new Set([
   '午餐肉', '肥牛卷', '肥羊卷', '火腿肠', '培根', '五花肉', '广式腊肠',
-  '鸡胸肉', '鸡腿肉', '鸡翅', '肉末', '卤牛肉', '牛肉丸', '虾仁',
+  '鸡胸肉', '鸡腿肉', '鸡翅', '肉末', '卤牛肉', '肉松', '牛肉丸', '虾仁',
   '蟹柳', '巴沙鱼', '金枪鱼罐头', '鸭血', '冻饺子', '速冻馄饨',
 ]);
 
 const SPICY_CORE_SET = new Set([
-  '老干妈', '韩式辣酱', '豆瓣酱', '泡菜', '辣椒面',
+  '老干妈', '韩式辣酱', '豆瓣酱', '泡菜', '辣椒面', '冬阴功酱', '花椒油', '小米辣',
 ]);
 
 export function recipeMatchesFilters(recipe, filters = []) {
   if (!filters || filters.length === 0) return true;
   const cores = recipe.coreIngredients || [];
+  const moods = recipe.moods || [];
   const titleSub = `${recipe.title || ''} ${recipe.subtitle || ''} ${recipe.categoryTag || ''}`;
 
   for (const f of filters) {
     if (f === 'no_spicy') {
       if (cores.some((c) => SPICY_CORE_SET.has(c))) return false;
-      if (/(麻辣|香辣|酸辣|甜辣|辣酱|椒麻|打抛)/.test(titleSub)) return false;
+      if (/(麻辣|香辣|酸辣|甜辣|辣酱|椒麻|打抛|冬阴功|口水|冒菜|辣炒)/.test(titleSub)) return false;
     } else if (f === 'vegetarian') {
       if (cores.some((c) => MEAT_CORE_SET.has(c))) return false;
-      if (/(肥牛|肥羊|鸡|肉|虾|鱼|培根|腊肠|鸭血|饺子|馄饨|午餐肉|金枪鱼)/.test(recipe.title || '')) {
+      if (/(肥牛|肥羊|鸡|肉|虾|鱼|培根|腊肠|鸭血|饺子|馄饨|午餐肉|金枪鱼|鱼丸)/.test(recipe.title || '')) {
         return false;
       }
+    } else if (f === 'low_cal') {
+      const isFreshOrLight = moods.includes('fresh') || /(低脂|轻卡|低卡|轻食|清爽|解腻|减脂)/.test(titleSub);
+      const isHeavy = /(芝士|五花肉|培根|方便面|手抓饼|黄油|焦糖|布丁|部队锅|烤冷面)/.test(titleSub);
+      if (!isFreshOrLight || isHeavy) return false;
     } else if (f === 'no_microwave') {
       if (getRecipeAppliance(recipe) === '微波炉') return false;
     } else if (f === 'under_10min') {
@@ -2441,5 +2501,6 @@ export const RECIPES = [
     ],
     "platingNote": "用不粘平底锅煎完几乎不粘底，温水配海绵 15 秒洗净。"
   },
-  ...EXTRA_RECIPES
+  ...EXTRA_RECIPES,
+  ...V5_RECIPES
 ];

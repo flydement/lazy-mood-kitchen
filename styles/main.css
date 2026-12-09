@@ -3064,6 +3064,253 @@ button.glass-pill:hover {
   }
 }
 
+/* ==========================================================================
+   v6.0 新增组件：营养宏量与 5 星评分条、14 天烟火热力条、超市分区买菜清单
+   ========================================================================== */
+.nutrition-rating-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 12px 15px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-light);
+}
+
+.nutrition-macros {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.nutrition-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--mint-soft);
+  border: 1px solid var(--mint-border);
+  color: var(--mint);
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.nutrition-item {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nutrition-item strong {
+  color: var(--text-primary);
+  font-weight: 800;
+}
+
+.rating-widget {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.rating-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.star-rate-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.star-rate-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--border-strong);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition: var(--ease);
+}
+
+.star-rate-btn:hover {
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  transform: scale(1.1);
+}
+
+.star-rate-btn.is-filled {
+  color: #f59e0b;
+}
+
+.dish-meta-tag.is-rated {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+
+[data-theme="dark"] .dish-meta-tag.is-rated {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fbbf24;
+}
+
+/* 近 14 天烟火打卡热力条 */
+.diary-heatmap-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  margin-bottom: 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.heatmap-streak-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.streak-pill.is-accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.heatmap-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.heatmap-cell {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border-light);
+  display: grid;
+  place-items: center;
+  font-size: 0.76rem;
+  font-weight: 800;
+  transition: var(--ease);
+}
+
+.heatmap-cell.lv-0 {
+  background: var(--bg-page);
+  color: var(--text-muted);
+}
+
+.heatmap-cell.lv-1 {
+  background: var(--mint-soft);
+  border-color: var(--mint-border);
+  color: var(--mint);
+}
+
+.heatmap-cell.lv-2 {
+  background: var(--mint-btn-bg);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.24);
+}
+
+.heatmap-day.is-today .heatmap-cell {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.heatmap-date {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.heatmap-day.is-today .heatmap-date {
+  color: var(--accent);
+}
+
+/* 买菜清单超市分区 */
+.shop-aisle-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+
+.shop-aisle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px;
+}
+
+.shop-aisle-title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.shop-aisle-count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 720px) {
+  .nutrition-rating-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .heatmap-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .heatmap-cell {
+    max-width: none;
+    border-radius: 8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

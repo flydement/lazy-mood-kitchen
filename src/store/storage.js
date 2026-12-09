@@ -1,6 +1,6 @@
 /**
- * 本地治愈食记、收藏、主题、饮食偏好、买菜清单、周计划与成就统计存储引擎（v5.0）
- * 兼容旧版 v1/v3/v4 localStorage 数据并平滑升级
+ * 本地治愈食记、收藏、主题、饮食偏好、买菜清单、周计划、星级评价与烟火打卡存储引擎（v6.0）
+ * 兼容旧版 v1/v3/v4/v5 localStorage 数据并平滑升级
  */
 
 const STORAGE_KEY = 'lazy_mood_kitchen_v3';
@@ -23,11 +23,23 @@ const DEFAULT_STATE = {
   lockedPlanDays: [], // array of day indices 0..6 locked from regeneration
   planMaxLevel: null, // optional override 1..4 for weekly plan
   customRecipes: [], // user-created private lazy recipes
+  recipeRatings: {}, // { [recipeId]: 1..5 }
+  cookedDates: [], // array of 'YYYY-MM-DD' strings
   totalPotsSaved: 0,
   legacyPotsOffset: 0,
 };
 
 const VALID_FILTERS = new Set(['no_spicy', 'vegetarian', 'low_cal', 'no_microwave', 'under_10min']);
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function toLocalDateKey(input = new Date()) {
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 function sanitizeStore(parsed) {
   const base = structuredClone(DEFAULT_STATE);
@@ -55,6 +67,31 @@ function sanitizeStore(parsed) {
           checked: Boolean(it.checked),
         }))
     : [];
+
+  const recipeRatings = {};
+  if (parsed.recipeRatings && typeof parsed.recipeRatings === 'object') {
+    Object.entries(parsed.recipeRatings).forEach(([k, v]) => {
+      const n = Math.round(Number(v));
+      if (k && Number.isInteger(n) && n >= 1 && n <= 5) {
+        recipeRatings[String(k)] = n;
+      }
+    });
+  }
+
+  const cookedDatesSet = new Set();
+  if (Array.isArray(parsed.cookedDates)) {
+    parsed.cookedDates.forEach((d) => {
+      if (typeof d === 'string' && DATE_KEY_RE.test(d)) cookedDatesSet.add(d);
+    });
+  }
+  diary.forEach((entry) => {
+    if (entry?.dateKey && DATE_KEY_RE.test(entry.dateKey)) {
+      cookedDatesSet.add(entry.dateKey);
+    } else if (entry?.timestamp) {
+      const dk = toLocalDateKey(entry.timestamp);
+      if (dk) cookedDatesSet.add(dk);
+    }
+  });
 
   return {
     ...base,
@@ -86,6 +123,8 @@ function sanitizeStore(parsed) {
     customRecipes: Array.isArray(parsed.customRecipes)
       ? parsed.customRecipes.filter((r) => r && r.id && r.title)
       : [],
+    recipeRatings,
+    cookedDates: [...cookedDatesSet].sort(),
     legacyPotsOffset,
     totalPotsSaved: diaryPots + legacyPotsOffset,
   };
@@ -120,6 +159,77 @@ export function saveStore(store) {
   }
 }
 
+function computeStreakAndHeatmap(diary, cookedDates) {
+  const dateCounts = {};
+  (cookedDates || []).forEach((dk) => {
+    if (DATE_KEY_RE.test(dk)) dateCounts[dk] = Math.max(dateCounts[dk] || 0, 1);
+  });
+  (diary || []).forEach((d) => {
+    const dk =
+      d?.dateKey && DATE_KEY_RE.test(d.dateKey)
+        ? d.dateKey
+        : d?.timestamp
+          ? toLocalDateKey(d.timestamp)
+          : '';
+    if (dk) {
+      dateCounts[dk] = (dateCounts[dk] || 0) + 1;
+    }
+  });
+
+  const sortedDays = Object.keys(dateCounts).sort();
+  let longestStreak = 0;
+  let run = 0;
+  let prevMs = null;
+
+  for (const dk of sortedDays) {
+    const [y, m, d] = dk.split('-').map(Number);
+    const ms = Date.UTC(y, m - 1, d);
+    if (prevMs !== null && ms - prevMs === 86400000) {
+      run += 1;
+    } else {
+      run = 1;
+    }
+    if (run > longestStreak) longestStreak = run;
+    prevMs = ms;
+  }
+
+  const today = new Date();
+  const todayKey = toLocalDateKey(today);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const yesterdayKey = toLocalDateKey(yesterday);
+
+  let currentStreak = 0;
+  let cursor = null;
+  if (dateCounts[todayKey]) {
+    cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  } else if (dateCounts[yesterdayKey]) {
+    cursor = yesterday;
+  }
+  while (cursor) {
+    const key = toLocalDateKey(cursor);
+    if (dateCounts[key]) {
+      currentStreak += 1;
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+
+  const last14DaysActivity = [];
+  for (let offset = 13; offset >= 0; offset -= 1) {
+    const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+    const dateKey = toLocalDateKey(dt);
+    last14DaysActivity.push({
+      dateKey,
+      shortLabel: `${dt.getMonth() + 1}/${dt.getDate()}`,
+      count: dateCounts[dateKey] || 0,
+      isToday: offset === 0,
+    });
+  }
+
+  return { currentStreak, longestStreak, last14DaysActivity };
+}
+
 export function computeKitchenStats(store) {
   const diary = store.diary || [];
   const totalCooked = diary.length;
@@ -138,6 +248,8 @@ export function computeKitchenStats(store) {
     diary.filter((d) => String(d.recipeId || '').startsWith('airfryer-') || String(d.title || '').includes('空气炸锅')).length +
     (store.favorites || []).filter((f) => String(f.id || '').startsWith('airfryer-') || String(f.title || '').includes('空气炸锅')).length;
   const hasWeeklyPlan = Array.isArray(store.weeklyPlan) && store.weeklyPlan.length >= 7;
+  const customRecipesCount = Array.isArray(store.customRecipes) ? store.customRecipes.length : 0;
+  const ratedCount = store.recipeRatings ? Object.keys(store.recipeRatings).length : 0;
 
   const levelCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
   const cookedByRecipe = {};
@@ -146,6 +258,11 @@ export function computeKitchenStats(store) {
     if (d.recipeId) cookedByRecipe[d.recipeId] = (cookedByRecipe[d.recipeId] || 0) + 1;
   });
   const distinctLevels = Object.values(levelCounts).filter((n) => n > 0).length;
+
+  const { currentStreak, longestStreak, last14DaysActivity } = computeStreakAndHeatmap(
+    diary,
+    store.cookedDates || []
+  );
 
   return {
     totalCooked,
@@ -159,6 +276,11 @@ export function computeKitchenStats(store) {
     distinctLevels,
     levelCounts,
     cookedByRecipe,
+    customRecipesCount,
+    ratedCount,
+    currentStreak,
+    longestStreak,
+    last14DaysActivity,
     favoritesCount: (store.favorites || []).length,
     uncheckedShoppingCount: (store.shoppingList || []).filter((i) => !i.checked).length,
   };
@@ -172,7 +294,7 @@ export function exportKitchenBackup(store) {
   return JSON.stringify(
     {
       app: 'lazy-mood-kitchen',
-      version: 5.5,
+      version: 6.0,
       exportedAt: new Date().toISOString(),
       data: store,
     },

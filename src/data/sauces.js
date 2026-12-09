@@ -1,5 +1,5 @@
 /**
- * 黄金万能酱汁实验室（10 款）、1 秒救命场景（8 大高频）、懒人少洗锅黑科技（8 条）与松弛成就徽章（12 枚）
+ * 黄金万能酱汁实验室（12 款）、1 秒救命场景（8 大高频）、懒人少洗锅黑科技（8 条）与松弛成就徽章（16 枚）
  */
 
 export const QUICK_RESCUE_PRESETS = [
@@ -257,6 +257,40 @@ export const SAUCE_LAB_FORMULAS = [
     ],
     tip: '懒得起锅烧热油？葱姜加食用油直接放碗里微波炉高火叮 45 秒，瞬间激出满屋葱油香！',
   },
+  {
+    id: 'garlic-oyster-braise',
+    name: '蒜蓉蚝油万用焖汁',
+    tag: '电饭煲焖饭 / 粉丝煲 / 炖豆腐',
+    mood: '蒜香浓鲜 · 鲜掉眉毛',
+    heat: '不辣',
+    bestFor: '油麦菜、嫩豆腐、虾仁粉丝、鸡腿肉、电饭煲一锅焖',
+    relatedRecipeIds: ['one-pot-garlic-oyster-romaine-tofu', 'one-pot-shrimp-fish-tofu-vermicelli-pot', 'rice-cooker-chicken-mushroom-rice'],
+    items: [
+      { name: '蒜末（或蒜蓉辣酱）', amount: 1.5, unit: '勺' },
+      { name: '生抽', amount: 2, unit: '勺' },
+      { name: '蚝油', amount: 1, unit: '勺' },
+      { name: '白糖（提鲜）', amount: 0.5, unit: '勺' },
+      { name: '清水', amount: 4, unit: '勺' },
+    ],
+    tip: '万物皆可一锅焖！不管是蔬菜豆腐还是粉丝虾仁，淋进去盖盖焖 5 分钟就鲜香扑鼻。',
+  },
+  {
+    id: 'scallion-numbing-sauce',
+    name: '葱香椒麻捞汁',
+    tag: '凉拌菜 / 拌面 / 脆银耳 / 鸡丝',
+    mood: '鲜麻清香 · 越吃越上瘾',
+    heat: '微辣',
+    bestFor: '手撕鸡胸、脆银耳、油麦菜、拍黄瓜、碱水挂面、肥牛卷',
+    relatedRecipeIds: ['one-pot-peanut-spicy-dry-noodles', 'no-fire-tremella-chicken-cucumber-salad', 'no-fire-cold-romaine-peanut-noodles'],
+    items: [
+      { name: '生抽', amount: 2, unit: '勺' },
+      { name: '陈醋', amount: 1.5, unit: '勺' },
+      { name: '花椒油', amount: 1, unit: '勺' },
+      { name: '蒜蓉辣酱或小米辣', amount: 1, unit: '勺' },
+      { name: '压碎花生米 + 葱花', amount: 1, unit: '把' },
+    ],
+    tip: '最后撒一把压碎的熟花生米，鲜麻中带咔嚓坚果香，拌啥都停不下来！',
+  },
 ];
 
 export const LAZY_KITCHEN_HACKS = [
@@ -394,6 +428,34 @@ export const KITCHEN_BADGES = [
     name: '全能省锅达人',
     desc: '体验过至少 3 个不同洗锅等级',
     check: (stats) => stats.distinctLevels >= 3,
+  },
+  {
+    id: 'private-chef',
+    icon: '📝',
+    name: '私房主厨',
+    desc: '录入至少 1 道专属私房菜',
+    check: (stats) => (stats.customRecipesCount || 0) >= 1,
+  },
+  {
+    id: 'streak-3',
+    icon: '🕯️',
+    name: '连续烟火 3 天',
+    desc: '连续 3 天亲手做热饭并打卡',
+    check: (stats) => (stats.longestStreak || 0) >= 3,
+  },
+  {
+    id: 'food-critic',
+    icon: '⭐',
+    name: '味蕾鉴赏家',
+    desc: '为至少 3 道食谱打过星级评价',
+    check: (stats) => (stats.ratedCount || 0) >= 3,
+  },
+  {
+    id: 'money-saver-300',
+    icon: '💎',
+    name: '省钱小能手 ¥300',
+    desc: '累计估算省下外卖费满 ¥300',
+    check: (stats) => stats.takeoutMoneySaved >= 300,
   },
 ];
 

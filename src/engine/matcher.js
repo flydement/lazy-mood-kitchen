@@ -495,9 +495,13 @@ export function matchRecipes({
   ingredients = [],
   customIngredients = [],
   filters = [],
+  extraRecipes = [],
 }) {
   const ctx = { level, moods, ingredients, customIngredients, filters };
-  const eligibleRecipes = RECIPES.filter((r) => recipeMatchesFilters(r, filters));
+  const combined = Array.isArray(extraRecipes) && extraRecipes.length > 0
+    ? [...extraRecipes, ...RECIPES]
+    : RECIPES;
+  const eligibleRecipes = combined.filter((r) => recipeMatchesFilters(r, filters));
   const allScored = eligibleRecipes.map((recipe) => scoreSingleRecipe(recipe, ctx));
   allScored.sort((a, b) => b.score - a.score);
 
@@ -601,4 +605,94 @@ export function scaleIngredientLine(text, multiplier = 1) {
   result = result.replace(/@@SCALE_(\d+)@@/g, (_, idx) => tokens[Number(idx)] || '');
 
   return result;
+}
+
+const INGREDIENT_CATEGORY_LOOKUP = new Map();
+INGREDIENT_CATEGORIES.forEach((cat) => {
+  cat.items.forEach((item) => {
+    INGREDIENT_CATEGORY_LOOKUP.set(item, cat.label);
+  });
+});
+
+/**
+ * 为买菜清单食材自动归类超市货架分区（肉蛋海鲜 / 蔬菜菌菇 / 主食碳水 / 蛋奶豆 / 灵魂调料 / 其他采购）
+ */
+export function getIngredientCategoryLabel(name) {
+  const { canonical } = resolveIngredientInput(name);
+  if (canonical && INGREDIENT_CATEGORY_LOOKUP.has(canonical)) {
+    return INGREDIENT_CATEGORY_LOOKUP.get(canonical);
+  }
+  const raw = String(name || '');
+  if (/(牛|羊|猪|鸡|鸭|鱼|虾|肉|丸|肠|培根|蟹|饺|馄饨)/.test(raw)) return '肉蛋海鲜';
+  if (/(菜|瓜|茄|椒|菇|菌|萝卜|藕|葱|姜|蒜|番茄|土豆|红薯|南瓜|蓝莓|香蕉|牛油果|银耳|木耳|紫菜|海苔)/.test(raw)) return '蔬菜菌菇';
+  if (/(饭|面|粉|吐司|馒头|饼|年糕|燕麦|米)/.test(raw)) return '主食碳水';
+  if (/(蛋|豆腐|奶|芝士|千张|腐竹|豆浆|椰浆)/.test(raw)) return '蛋奶豆';
+  if (/(酱|醋|油|盐|糖|胡椒|咖喱|孜然|辣椒|蜂蜜|芝麻|抹茶|花生)/.test(raw)) return '灵魂调料';
+  return '其他采购';
+}
+
+const NUTRITION_HINTS = {
+  highProtein: ['鸡胸肉', '鸡腿肉', '鸡排', '巴沙鱼', '虾仁', '肥牛卷', '肥羊卷', '卤牛肉', '金枪鱼罐头', '鸡蛋', '嫩豆腐', '老豆腐', '千张', '鱼豆腐', '鸡翅', '肉末'],
+  highCarb: ['隔夜米饭', '挂面', '方便面', '乌冬面', '意面', '米粉', '粉丝', '宽粉', '烤冷面', '吐司', '馒头', '手抓饼', '年糕', '土豆', '红薯', '冻饺子', '速冻馄饨', '燕麦片'],
+  richFat: ['芝士片', '黄油', '五花肉', '培根', '午餐肉', '广式腊肠', '芝麻酱', '淡奶油', '椰浆', '牛油果', '花生米', '手抓饼', '方便面', '沙拉酱'],
+  lightVeg: ['黄瓜', '油麦菜', '生菜', '西兰花', '娃娃菜', '青菜', '菠菜', '包菜', '番茄', '西葫芦', '白萝卜', '冬瓜', '豆芽', '金针菇', '口蘑', '银耳', '魔芋丝', '蓝莓'],
+};
+
+/**
+ * 智能估算单道菜谱的热量与三大营养素（按人份自动缩放，供减脂/均衡饮食参考）
+ */
+export function estimateNutrition(recipe, servings = 1) {
+  const mult = Math.max(1, Number(servings) || 1);
+  const cores = recipe?.coreIngredients || [];
+  const moods = recipe?.moods || [];
+  const hay = `${recipe?.title || ''} ${recipe?.categoryTag || ''}`;
+
+  let protein = 14;
+  let carbs = 28;
+  let fat = 10;
+
+  let proteinHits = 0;
+  let carbHits = 0;
+  let fatHits = 0;
+  let vegHits = 0;
+
+  cores.forEach((ing) => {
+    if (NUTRITION_HINTS.highProtein.includes(ing)) proteinHits += 1;
+    if (NUTRITION_HINTS.highCarb.includes(ing)) carbHits += 1;
+    if (NUTRITION_HINTS.richFat.includes(ing)) fatHits += 1;
+    if (NUTRITION_HINTS.lightVeg.includes(ing)) vegHits += 1;
+  });
+
+  protein += proteinHits * 11;
+  carbs += carbHits * 24;
+  fat += fatHits * 8;
+
+  if (moods.includes('carb')) carbs += 16;
+  if (moods.includes('crispy')) fat += 4;
+  if (moods.includes('fresh') || /(轻卡|低脂|减脂|轻食|凉拌)/.test(hay)) {
+    fat = Math.max(5, fat - 4);
+    carbs = Math.max(12, carbs - 8);
+  }
+  if (vegHits >= 2 && carbHits === 0) {
+    carbs = Math.max(12, carbs - 12);
+  }
+  if (/(甜品|布丁|吐司|燕麦|银耳|蛋糕)/.test(hay)) {
+    protein = Math.max(8, protein - 4);
+    carbs += 10;
+  }
+
+  const p = Math.round(protein * mult);
+  const c = Math.round(carbs * mult);
+  const f = Math.round(fat * mult);
+  const kcal = Math.round((p * 4 + c * 4 + f * 9) / 5) * 5;
+
+  let badge = '均衡饱腹';
+  const perServingKcal = kcal / mult;
+  if (perServingKcal <= 360 && protein >= 22) badge = '高蛋白轻卡';
+  else if (perServingKcal <= 320) badge = '轻盈低脂';
+  else if (protein >= 30) badge = '高蛋白能量';
+  else if (perServingKcal >= 580) badge = '满足碳水';
+  else if (moods.includes('soup') || moods.includes('gentle')) badge = '暖胃顺口';
+
+  return { kcal, protein: p, carbs: c, fat: f, badge };
 }

@@ -7,11 +7,11 @@
   <title>一锅治愈所 · 不想洗锅情绪剩菜料理机 — Lazy Mood Kitchen</title>
   <meta
     name="description"
-    content="一锅治愈所 Lazy Mood Kitchen：严格尊重你的洗锅底线，按此刻胃口与 110 种冰箱残菜智能匹配 100 道低洗锅治愈食谱（含空气炸锅垫纸免洗）与边角料万能公式。配备 8 大 1 秒救命模式、一周少洗锅菜单、全屏专注下厨模式、10 款黄金酱汁实验室、少洗锅黑科技指南与高清菜谱卡导出。"
+    content="一锅治愈所 Lazy Mood Kitchen：严格尊重你的洗锅底线，按此刻胃口与 120 种冰箱残菜智能匹配 124 道低洗锅治愈食谱（含空气炸锅垫纸免洗）与边角料万能公式。配备热量与三大营养素估算、星级评分、14天烟火热力条、超市分区买菜清单、12 款黄金酱汁实验室与离线可用。"
   />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="一锅治愈所 · Lazy Mood Kitchen" />
-  <meta property="og:description" content="少洗一口锅，多爱自己一点。100 道低洗锅治愈食谱 + 110 种常见食材 + 一周少洗锅菜单 + 10 款黄金酱汁。" />
+  <meta property="og:description" content="少洗一口锅，多爱自己一点。124 道低洗锅治愈食谱 + 120 种常见食材 + 热量估算 + 一周少洗锅菜单 + 12 款黄金酱汁。" />
   <link
     rel="icon"
     type="image/svg+xml"
@@ -296,7 +296,7 @@
     <section id="view-sauces" class="view-panel" aria-label="黄金灵魂酱汁实验室">
       <div class="sauce-banner">
         <div>
-          <h2 class="banner-title">黄金万能酱汁实验室（10 款）</h2>
+          <h2 class="banner-title">黄金万能酱汁实验室（12 款）</h2>
           <p class="banner-sub">
             记住这 10 碗零失手黄金配比，冰箱里任何平平无奇的残菜一锅煮都能瞬间封神；支持人份换算与直达搭配食谱。
           </p>
@@ -345,6 +345,7 @@
       </div>
 
       <div id="statsGrid" class="stats-grid"></div>
+      <div id="diaryHeatmapCard" class="diary-heatmap-card"></div>
       <div id="levelBreakdownCard" class="level-breakdown-card" style="display:none;"></div>
 
       <h3 class="block-title" style="margin-bottom:12px;">厨房松弛徽章墙</h3>
@@ -441,6 +442,7 @@
         <div class="serving-switcher" style="margin-bottom:14px;" id="posterThemeSwitch">
           <button class="serving-btn is-active" data-poster-theme="light" type="button">瓷白小馆风</button>
           <button class="serving-btn" data-poster-theme="dark" type="button">深夜食堂风</button>
+          <button class="serving-btn" data-poster-theme="warm" type="button">暖纸手账风</button>
         </div>
         <div class="poster-preview-wrap">
           <img id="cardPreviewImg" class="poster-preview" alt="菜谱卡片预览" />
@@ -480,6 +482,7 @@
             <button id="moveCheckedToFridgeBtn" class="btn btn-mint btn-sm" type="button">已买食材一键入冰箱</button>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="toggleAllShopBtn" class="btn btn-soft btn-sm" type="button">一键全选</button>
             <button id="clearCheckedShopBtn" class="btn btn-outline btn-sm" type="button">清掉已勾选</button>
             <button id="clearAllShopBtn" class="btn btn-ghost btn-sm" type="button">全部清空</button>
           </div>
@@ -497,6 +500,7 @@
       </div>
       <div class="modal-body">
         <form id="customRecipeForm" class="custom-recipe-form" autocomplete="off">
+          <input type="hidden" name="editId" value="" />
           <div class="form-row-2">
             <label class="form-field">
               <span class="form-label">菜名 *</span>

@@ -1,7 +1,7 @@
 /**
  * 高清美食菜谱卡片 PNG 生成器（900 × 自适应高度，最低 1350px）
- * - 支持「瓷白小馆（亮色）」与「深夜食堂（暗色）」双版式，内嵌真实美食大图
- * - 两阶段自适应排版：完整展示 6 项食材、黄金酱汁与全部烹饪步骤，绝不裁切文字
+ * - 支持「瓷白小馆（亮色）」「深夜食堂（暗色）」「暖纸手账（复古）」三版式，内嵌真实美食大图
+ * - 两阶段自适应排版：完整展示 6 项食材、热量估算、个人星级、黄金酱汁与全部烹饪步骤
  * - 同时输出 dataUrl 与 Blob（支持下载 PNG 与一键复制图片到剪贴板）
  */
 
@@ -63,7 +63,7 @@ function wrapText(ctx, text, maxWidth, maxLines = 4) {
 
 const FONT_STACK = '"Plus Jakarta Sans", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif';
 
-export async function renderRecipeCardAsset(recipe, { theme = 'light', servings = 1 } = {}) {
+export async function renderRecipeCardAsset(recipe, { theme = 'light', servings = 1, nutrition = null, rating = 0 } = {}) {
   const W = 900;
   const PAD_X = 82;
   const INNER_W = W - PAD_X * 2; // 736
@@ -125,6 +125,7 @@ export async function renderRecipeCardAsset(recipe, { theme = 'light', servings 
   const ctx = canvas.getContext('2d');
 
   const isDark = theme === 'dark';
+  const isWarm = theme === 'warm';
   const palette = isDark
     ? {
         bgStart: '#0E1117',
@@ -139,19 +140,33 @@ export async function renderRecipeCardAsset(recipe, { theme = 'light', servings 
         mintSoft: 'rgba(52, 211, 153, 0.15)',
         border: 'rgba(255, 255, 255, 0.10)',
       }
-    : {
-        bgStart: '#EEF3F7',
-        bgEnd: '#E7F5EE',
-        card: '#FFFFFF',
-        cardSub: '#F6F8FB',
-        ink: '#111827',
-        muted: '#4B5563',
-        accent: '#E84A36',
-        accentSoft: '#FEECE9',
-        mint: '#059669',
-        mintSoft: '#DCFCE7',
-        border: '#E5EAF0',
-      };
+    : isWarm
+      ? {
+          bgStart: '#F6EFE2',
+          bgEnd: '#EDE2CE',
+          card: '#FFFDF8',
+          cardSub: '#F7F1E5',
+          ink: '#2C221B',
+          muted: '#6D5B4E',
+          accent: '#C85A32',
+          accentSoft: '#FBEAE2',
+          mint: '#3B7A57',
+          mintSoft: '#E5F2EA',
+          border: '#E5D8C5',
+        }
+      : {
+          bgStart: '#EEF3F7',
+          bgEnd: '#E7F5EE',
+          card: '#FFFFFF',
+          cardSub: '#F6F8FB',
+          ink: '#111827',
+          muted: '#4B5563',
+          accent: '#E84A36',
+          accentSoft: '#FEECE9',
+          mint: '#059669',
+          mintSoft: '#DCFCE7',
+          border: '#E5EAF0',
+        };
 
   // 背景渐变
   const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -191,7 +206,10 @@ export async function renderRecipeCardAsset(recipe, { theme = 'light', servings 
   ctx.fillStyle = palette.mint;
   ctx.font = `700 19px ${FONT_STACK}`;
   ctx.textAlign = 'right';
-  ctx.fillText(`Lv.${recipe.level} · ${recipe.dishCost}`, W - PAD_X, 103);
+  const topMeta = rating > 0
+    ? `★ ${rating}.0 · Lv.${recipe.level} · ${recipe.dishCost}`
+    : `Lv.${recipe.level} · ${recipe.dishCost}`;
+  ctx.fillText(topMeta, W - PAD_X, 103);
   ctx.textAlign = 'left';
 
   // 美食实拍大图
@@ -217,8 +235,9 @@ export async function renderRecipeCardAsset(recipe, { theme = 'light', servings 
   }
   ctx.restore();
 
-  // 图片左下角耗时标签（动态测宽，绝不溢出）
-  const timeBadgeText = `${recipe.prepMinutes} 分钟出锅 · ${servings} 人食`;
+  // 图片左下角耗时与热量标签（动态测宽，绝不溢出）
+  const kcalPart = nutrition?.kcal ? ` · 约 ${nutrition.kcal} kcal` : '';
+  const timeBadgeText = `${recipe.prepMinutes} 分钟出锅 · ${servings} 人食${kcalPart}`;
   ctx.font = `700 18px ${FONT_STACK}`;
   const pillW = Math.ceil(ctx.measureText(timeBadgeText).width) + 40;
   roundRect(ctx, PAD_X + 20, 138 + heroH - 58, pillW, 40, 20);

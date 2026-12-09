@@ -4,7 +4,7 @@
  * - HTML / CSS / JS：网络优先、失败回退缓存，确保 GitHub Pages 升级即时生效且厨房断网可用
  */
 
-const CACHE_NAME = 'lazy-mood-kitchen-v5.5';
+const CACHE_NAME = 'lazy-mood-kitchen-v5.6';
 const CORE_ASSETS = [
   './',
   './index.html',

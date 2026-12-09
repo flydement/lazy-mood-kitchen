@@ -2862,6 +2862,208 @@ button.glass-pill:hover {
   }
 }
 
+/* ==========================================================================
+   v5.5 新增组件：每日松弛签、周菜单锁定/等级切换、私房菜弹窗、换算小抄
+   ========================================================================== */
+.fortune-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-sm);
+}
+
+.fortune-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.fortune-badge {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.fortune-text {
+  font-family: var(--font-serif);
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.plan-controls-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.plan-day-card.is-locked {
+  border-color: var(--mint);
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.14);
+}
+
+.plan-day-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan-lock-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  transition: var(--ease);
+}
+
+.plan-lock-btn:hover {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.plan-lock-btn.is-locked {
+  background: var(--mint-soft);
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.measure-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dish-meta-tag.is-custom {
+  background: var(--sky-soft);
+  color: var(--sky);
+}
+
+.custom-recipe-modal-box {
+  max-width: 620px;
+}
+
+.custom-recipe-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.form-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.form-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
+.custom-textarea {
+  border-radius: 14px;
+  resize: vertical;
+  line-height: 1.55;
+  padding: 10px 14px;
+}
+
+.cover-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cover-pick-btn {
+  padding: 0;
+  border: 2px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: var(--bg-subtle);
+  transition: var(--ease);
+}
+
+.cover-pick-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover-pick-btn.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  transform: scale(1.03);
+}
+
+.custom-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-light);
+}
+
+.recipe-stage.is-rolling {
+  opacity: 0.72;
+  transform: scale(0.992);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+@media (max-width: 1080px) {
+  .measure-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .fortune-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .form-row-2,
+  .form-row-3,
+  .measure-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cover-picker-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -128,6 +128,15 @@
   <main class="app-main">
     <!-- ==================== 视图一：今晚吃什么（智能料理台） ==================== -->
     <section id="view-studio" class="view-panel is-active" aria-label="智能料理台">
+      <!-- 每日厨房松弛签 -->
+      <div id="dailyFortuneBar" class="fortune-bar" role="region" aria-label="每日厨房松弛签">
+        <div class="fortune-content">
+          <span class="fortune-badge">今日松弛签</span>
+          <span id="dailyFortuneText" class="fortune-text"></span>
+        </div>
+        <button id="rerollFortuneBtn" class="btn btn-ghost btn-sm" type="button">换一签</button>
+      </div>
+
       <!-- 1秒救命模式 -->
       <div class="rescue-strip">
         <div class="rescue-header">
@@ -229,7 +238,7 @@
       </div>
     </section>
 
-    <!-- ==================== 视图二：72 道低洗锅菜谱库 ==================== -->
+    <!-- ==================== 视图二：100+ 道低洗锅菜谱库 ==================== -->
     <section id="view-catalog" class="view-panel" aria-label="全部低洗锅食谱库">
       <div class="catalog-toolbar">
         <div class="catalog-search-row">
@@ -245,6 +254,7 @@
             <option value="time">按最快出锅（耗时最短）</option>
             <option value="fridge">按当前冰箱匹配度</option>
           </select>
+          <button id="openCustomRecipeBtn" class="btn btn-primary btn-sm" type="button">+ 记私房菜</button>
         </div>
         <div id="catalogLevelFilters" class="catalog-filters-row"></div>
         <div id="catalogApplianceFilters" class="catalog-filters-row"></div>
@@ -264,14 +274,19 @@
         <div>
           <h2 class="banner-title">一周少洗锅治愈菜单（周一至周日）</h2>
           <p class="banner-sub">
-            按你的洗锅底线与忌口偏好，一键排好 7 天不重样的省锅晚餐；支持单日换菜、一键导入买菜清单与复制分享。
+            按你的洗锅底线与忌口偏好，一键排好 7 天不重样的省锅晚餐；可锁定心仪天数，重排时自动保留。
           </p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="regenWeeklyPlanBtn" class="btn btn-primary btn-sm" type="button">重新生成一周</button>
+          <button id="regenWeeklyPlanBtn" class="btn btn-primary btn-sm" type="button">重新生成未锁定</button>
           <button id="addPlanToShopBtn" class="btn btn-mint btn-sm" type="button">一键加入买菜清单</button>
+          <button id="openShopFromPlanBtn" class="btn btn-soft btn-sm" type="button">查看买菜清单</button>
           <button id="copyWeeklyPlanBtn" class="btn btn-outline btn-sm" type="button">复制本周菜单</button>
         </div>
+      </div>
+      <div class="plan-controls-bar">
+        <span class="wb-hint">周菜单最高洗锅等级：</span>
+        <div id="planLevelSwitch" class="serving-switcher" role="group" aria-label="周菜单最高洗锅等级"></div>
       </div>
       <div id="weeklyPlanSummary" class="plan-summary-strip"></div>
       <div id="weeklyPlanGrid" class="plan-grid"></div>
@@ -302,6 +317,14 @@
         </div>
         <div id="lazyHacksGrid" class="hacks-grid"></div>
       </div>
+
+      <div id="measureGuideSection" class="hacks-section">
+        <div class="block-head" style="margin-bottom:14px;">
+          <h3 class="banner-title" style="font-size:1.18rem; margin:0;">📏 厨房实用换算小抄</h3>
+          <span class="wb-hint">告别「少许 / 适量」盲猜，勺子火力一秒对齐</span>
+        </div>
+        <div id="measureGuideGrid" class="measure-grid"></div>
+      </div>
     </section>
 
     <!-- ==================== 视图四：治愈食记与少洗锅成就 ==================== -->
@@ -314,6 +337,7 @@
           </p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="openCustomRecipeDiaryBtn" class="btn btn-primary btn-sm" type="button">+ 记私房菜</button>
           <button id="exportKitchenBtn" class="btn btn-outline btn-sm" type="button">导出食记备份</button>
           <button id="importKitchenBtn" class="btn btn-outline btn-sm" type="button">导入备份</button>
           <input id="importKitchenFile" type="file" accept="application/json" hidden />
@@ -451,12 +475,87 @@
         </form>
         <div id="shoppingListContainer" class="shopping-list-wrap"></div>
         <div class="shopping-modal-foot">
-          <button id="copyShoppingListBtn" class="btn btn-primary btn-sm" type="button">复制待买清单</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="copyShoppingListBtn" class="btn btn-primary btn-sm" type="button">复制待买清单</button>
+            <button id="moveCheckedToFridgeBtn" class="btn btn-mint btn-sm" type="button">已买食材一键入冰箱</button>
+          </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button id="clearCheckedShopBtn" class="btn btn-outline btn-sm" type="button">清掉已勾选</button>
             <button id="clearAllShopBtn" class="btn btn-ghost btn-sm" type="button">全部清空</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 私房菜录入弹窗 ==================== -->
+  <div id="customRecipeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="customRecipeModalTitle" aria-hidden="true">
+    <div class="modal-box custom-recipe-modal-box">
+      <div class="modal-head">
+        <h2 id="customRecipeModalTitle" style="margin:0; font-size:1.06rem; font-weight:800;">✨ 记一道我的私房低洗锅菜谱</h2>
+        <button id="closeCustomRecipeModalBtn" class="tool-icon-btn" type="button" aria-label="关闭私房菜录入">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="customRecipeForm" class="custom-recipe-form" autocomplete="off">
+          <div class="form-row-2">
+            <label class="form-field">
+              <span class="form-label">菜名 *</span>
+              <input class="text-input" name="title" type="text" required maxlength="30" placeholder="例如：微波炉芝士泡菜鸡蛋拌饭" />
+            </label>
+            <label class="form-field">
+              <span class="form-label">一句话风味描述</span>
+              <input class="text-input" name="subtitle" type="text" maxlength="40" placeholder="例如：5分钟拉丝暖胃，只洗一只碗" />
+            </label>
+          </div>
+
+          <div class="form-row-3">
+            <label class="form-field">
+              <span class="form-label">洗锅等级</span>
+              <select class="text-input" name="level">
+                <option value="1">Lv.1 免开火 / 垫纸0洗</option>
+                <option value="2" selected>Lv.2 一锅炖焖</option>
+                <option value="3">Lv.3 不粘锅快煎</option>
+                <option value="4">Lv.4 进阶热炒</option>
+              </select>
+            </label>
+            <label class="form-field">
+              <span class="form-label">预计耗时（分钟）</span>
+              <input class="text-input" name="prepMinutes" type="number" min="1" max="90" value="10" />
+            </label>
+            <label class="form-field">
+              <span class="form-label">洗锅成本</span>
+              <input class="text-input" name="dishCost" type="text" maxlength="20" value="只洗1口锅" placeholder="如：0洗锅 / 只洗1碗" />
+            </label>
+          </div>
+
+          <label class="form-field">
+            <span class="form-label">核心食材（逗号或空格分隔）*</span>
+            <input class="text-input" name="coreIngredients" type="text" required maxlength="80" placeholder="例如：隔夜米饭, 鸡蛋, 芝士片, 泡菜" />
+          </label>
+
+          <label class="form-field">
+            <span class="form-label">灵魂酱汁（可选）</span>
+            <input class="text-input" name="sauceFormula" type="text" maxlength="100" placeholder="例如：生抽 1勺 + 韩式辣酱 1勺 + 香油 半勺" />
+          </label>
+
+          <label class="form-field">
+            <span class="form-label">制作步骤（每行一步；写上「3分钟」将自动识别为专注下厨计时器）*</span>
+            <textarea class="text-input custom-textarea" name="stepsText" rows="4" required placeholder="1. 隔夜米饭铺碗底，盖上泡菜和芝士片
+2. 中间打一颗鸡蛋，用牙签扎破蛋黄防爆
+3. 微波炉高火叮3分钟，淋酱汁拌匀开吃"></textarea>
+          </label>
+
+          <div class="form-field">
+            <span class="form-label">选一张封面图</span>
+            <div id="customCoverPicker" class="cover-picker-grid" role="radiogroup" aria-label="选择菜谱封面"></div>
+            <input type="hidden" name="cover" value="assets/dish_onepot_rice.jpg" />
+          </div>
+
+          <div class="custom-form-actions">
+            <button id="cancelCustomRecipeBtn" class="btn btn-outline btn-sm" type="button">取消</button>
+            <button class="btn btn-primary" type="submit">保存进我的菜谱库</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>

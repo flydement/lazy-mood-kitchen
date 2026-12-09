@@ -20,6 +20,9 @@ const DEFAULT_STATE = {
   diary: [], // array of cooked log entries
   shoppingList: [], // array of { id, name, fromRecipe, checked }
   weeklyPlan: [], // array of 7 recipe IDs for Mon–Sun
+  lockedPlanDays: [], // array of day indices 0..6 locked from regeneration
+  planMaxLevel: null, // optional override 1..4 for weekly plan
+  customRecipes: [], // user-created private lazy recipes
   totalPotsSaved: 0,
   legacyPotsOffset: 0,
 };
@@ -72,6 +75,16 @@ function sanitizeStore(parsed) {
     shoppingList,
     weeklyPlan: Array.isArray(parsed.weeklyPlan)
       ? parsed.weeklyPlan.filter((id) => typeof id === 'string' && id.trim()).slice(0, 7)
+      : [],
+    lockedPlanDays: Array.isArray(parsed.lockedPlanDays)
+      ? [...new Set(parsed.lockedPlanDays.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))]
+      : [],
+    planMaxLevel:
+      Number(parsed.planMaxLevel) >= 1 && Number(parsed.planMaxLevel) <= 4
+        ? Number(parsed.planMaxLevel)
+        : null,
+    customRecipes: Array.isArray(parsed.customRecipes)
+      ? parsed.customRecipes.filter((r) => r && r.id && r.title)
       : [],
     legacyPotsOffset,
     totalPotsSaved: diaryPots + legacyPotsOffset,
@@ -159,7 +172,7 @@ export function exportKitchenBackup(store) {
   return JSON.stringify(
     {
       app: 'lazy-mood-kitchen',
-      version: 5.0,
+      version: 5.5,
       exportedAt: new Date().toISOString(),
       data: store,
     },

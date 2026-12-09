@@ -1,10 +1,10 @@
 /**
- * 一锅治愈所 · Lazy Mood Kitchen Service Worker（v4.0）
+ * 一锅治愈所 · Lazy Mood Kitchen Service Worker（v5.5）
  * - 静态图片资源（assets/*.jpg）：缓存优先，离线秒开
  * - HTML / CSS / JS：网络优先、失败回退缓存，确保 GitHub Pages 升级即时生效且厨房断网可用
  */
 
-const CACHE_NAME = 'lazy-mood-kitchen-v5.0';
+const CACHE_NAME = 'lazy-mood-kitchen-v5.5';
 const CORE_ASSETS = [
   './',
   './index.html',

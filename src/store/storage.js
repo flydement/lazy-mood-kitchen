@@ -1,6 +1,6 @@
 /**
- * 本地治愈食记、收藏、主题、饮食偏好、买菜清单、周计划、星级评价与烟火打卡存储引擎（v6.0）
- * 兼容旧版 v1/v3/v4/v5 localStorage 数据并平滑升级
+ * 本地治愈食记、收藏、主题、饮食偏好、买菜清单、周计划、星级评价、菜谱改良小记与快过期急救存储引擎（v7.0）
+ * 兼容旧版 v1/v3/v4/v5/v6 localStorage 数据并平滑升级
  */
 
 const STORAGE_KEY = 'lazy_mood_kitchen_v3';
@@ -13,6 +13,7 @@ const DEFAULT_STATE = {
   filters: [], // e.g. ['no_spicy', 'vegetarian', 'low_cal', 'no_microwave', 'under_10min']
   ingredients: [],
   customIngredients: [],
+  expiringIngredients: [], // priority ingredients marked as "快过期优先消耗"
   servings: 1,
   ambientMode: 'rain', // 'rain' | 'simmer' | 'hearth'
   ambientVolume: 0.65,
@@ -24,6 +25,7 @@ const DEFAULT_STATE = {
   planMaxLevel: null, // optional override 1..4 for weekly plan
   customRecipes: [], // user-created private lazy recipes
   recipeRatings: {}, // { [recipeId]: 1..5 }
+  recipeNotes: {}, // { [recipeId]: '我的独家改良小记' }
   cookedDates: [], // array of 'YYYY-MM-DD' strings
   totalPotsSaved: 0,
   legacyPotsOffset: 0,
@@ -93,6 +95,20 @@ function sanitizeStore(parsed) {
     }
   });
 
+  const ingredients = Array.isArray(parsed.ingredients) ? parsed.ingredients : [];
+  const ingSet = new Set(ingredients);
+  const expiringIngredients = Array.isArray(parsed.expiringIngredients)
+    ? [...new Set(parsed.expiringIngredients.filter((x) => typeof x === 'string' && ingSet.has(x)))]
+    : [];
+
+  const recipeNotes = {};
+  if (parsed.recipeNotes && typeof parsed.recipeNotes === 'object') {
+    Object.entries(parsed.recipeNotes).forEach(([k, v]) => {
+      const trimmed = String(v || '').trim().slice(0, 140);
+      if (k && trimmed) recipeNotes[String(k)] = trimmed;
+    });
+  }
+
   return {
     ...base,
     ...parsed,
@@ -102,8 +118,9 @@ function sanitizeStore(parsed) {
     filters: Array.isArray(parsed.filters)
       ? parsed.filters.filter((f) => VALID_FILTERS.has(f))
       : [],
-    ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [],
+    ingredients,
     customIngredients: Array.isArray(parsed.customIngredients) ? parsed.customIngredients : [],
+    expiringIngredients,
     servings: srv >= 1 && srv <= 3 ? srv : 1,
     ambientMode: ['rain', 'simmer', 'hearth'].includes(parsed.ambientMode) ? parsed.ambientMode : 'rain',
     ambientVolume: Number.isFinite(vol) ? Math.max(0.1, Math.min(1, vol)) : 0.65,
@@ -124,6 +141,7 @@ function sanitizeStore(parsed) {
       ? parsed.customRecipes.filter((r) => r && r.id && r.title)
       : [],
     recipeRatings,
+    recipeNotes,
     cookedDates: [...cookedDatesSet].sort(),
     legacyPotsOffset,
     totalPotsSaved: diaryPots + legacyPotsOffset,
@@ -250,6 +268,8 @@ export function computeKitchenStats(store) {
   const hasWeeklyPlan = Array.isArray(store.weeklyPlan) && store.weeklyPlan.length >= 7;
   const customRecipesCount = Array.isArray(store.customRecipes) ? store.customRecipes.length : 0;
   const ratedCount = store.recipeRatings ? Object.keys(store.recipeRatings).length : 0;
+  const notesCount = store.recipeNotes ? Object.keys(store.recipeNotes).length : 0;
+  const expiringRescueCount = diary.filter((d) => Boolean(d.rescuedExpiring)).length;
 
   const levelCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
   const cookedByRecipe = {};
@@ -278,6 +298,8 @@ export function computeKitchenStats(store) {
     cookedByRecipe,
     customRecipesCount,
     ratedCount,
+    notesCount,
+    expiringRescueCount,
     currentStreak,
     longestStreak,
     last14DaysActivity,
@@ -294,7 +316,7 @@ export function exportKitchenBackup(store) {
   return JSON.stringify(
     {
       app: 'lazy-mood-kitchen',
-      version: 6.0,
+      version: 7.0,
       exportedAt: new Date().toISOString(),
       data: store,
     },

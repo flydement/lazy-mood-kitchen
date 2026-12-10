@@ -1,11 +1,12 @@
 /**
- * 一锅治愈所 · Lazy Mood Kitchen v6.0
- * 124 道原创低洗锅治愈食谱库 + 120 种日常冰箱食材 + 全量食材平替与中文俗名词典
+ * 一锅治愈所 · Lazy Mood Kitchen v7.0
+ * 150 道原创低洗锅治愈食谱库 + 120 种日常冰箱食材 + 全量食材平替与中文俗名词典
  */
 
 import { EXTRA_RECIPES } from './recipesExtra.js';
 import { V5_RECIPES } from './recipesV5.js';
 import { V6_RECIPES } from './recipesV6.js';
+import { V7_RECIPES } from './recipesV7.js';
 
 export const LAZY_LEVELS = [
   {
@@ -2536,5 +2537,6 @@ export const RECIPES = [
   },
   ...EXTRA_RECIPES,
   ...V5_RECIPES,
-  ...V6_RECIPES
+  ...V6_RECIPES,
+  ...V7_RECIPES
 ];

@@ -379,15 +379,22 @@ export function generateLeftoverFormula({
 /**
  * 为单道菜谱计算与当前冰箱/情绪/洗锅底线的真实契合度与匹配理由
  */
-export function scoreSingleRecipe(recipe, { level = 2, moods = [], ingredients = [], customIngredients = [] } = {}) {
+export function scoreSingleRecipe(recipe, { level = 2, moods = [], ingredients = [], customIngredients = [], expiringIngredients = [] } = {}) {
   const normalizedUserIngs = ingredients.map((i) => normalizeIngredient(i)).filter(Boolean);
   const selectedSet = new Set([...ingredients, ...normalizedUserIngs]);
   const customSet = new Set(customIngredients);
+  const expiringSet = new Set(
+    (expiringIngredients || []).flatMap((i) => {
+      const n = normalizeIngredient(i);
+      return n && n !== i ? [i, n] : [i];
+    })
+  );
 
   let score = 0;
   const matchedCore = [];
   const matchedOpt = [];
   const missingCore = [];
+  const matchedExpiring = [];
 
   if (recipe.level === level) {
     score += 36;
@@ -430,6 +437,19 @@ export function scoreSingleRecipe(recipe, { level = 2, moods = [], ingredients =
     score -= missingCore.length * 7;
   }
 
+  if (expiringSet.size > 0) {
+    const recipeAll = [...(recipe.coreIngredients || []), ...(recipe.optionalIngredients || [])];
+    recipeAll.forEach((rIng) => {
+      if (expiringSet.has(rIng) && !matchedExpiring.includes(rIng)) {
+        matchedExpiring.push(rIng);
+      }
+    });
+    if (matchedExpiring.length > 0) {
+      const coreExpHits = matchedExpiring.filter((x) => (recipe.coreIngredients || []).includes(x)).length;
+      score += coreExpHits * 45 + (matchedExpiring.length - coreExpHits) * 20;
+    }
+  }
+
   // 精细化决胜权重（出锅越快、少洗锅越多，同分时越靠前）
   const speedBonus = Math.max(0, 15 - (recipe.prepMinutes || 10)) * 0.45;
   const lazyBonus = (recipe.potsSaved || 1) * 0.6;
@@ -447,7 +467,7 @@ export function scoreSingleRecipe(recipe, { level = 2, moods = [], ingredients =
   const moodPct = moods.length === 0 ? 11 : (matchedMoods.length / moods.length) * 15;
   const ingPct = ingredients.length === 0
     ? 9
-    : coreRatio * 18 + Math.min(matchedOpt.length * 2, 4) - Math.min(missingCore.length * 2, 6);
+    : coreRatio * 18 + Math.min(matchedOpt.length * 2, 4) - Math.min(missingCore.length * 2, 6) + Math.min(matchedExpiring.length * 4, 8);
   const levelPct = recipe.level === level ? 18 : recipe.level < level ? 15 : 4;
   const timeMicroPct = Math.max(0, Math.min(4, Math.round((15 - (recipe.prepMinutes || 10)) / 3)));
 
@@ -456,7 +476,9 @@ export function scoreSingleRecipe(recipe, { level = 2, moods = [], ingredients =
 
   // 生成人类可读的匹配理由
   let matchReason = '';
-  if (ingredients.length > 0 && matchedCore.length > 0) {
+  if (matchedExpiring.length > 0) {
+    matchReason = `优先消耗快过期：${matchedExpiring.slice(0, 2).join('、')}`;
+  } else if (ingredients.length > 0 && matchedCore.length > 0) {
     if (missingCore.length === 0) {
       matchReason = `核心食材 ${matchedCore.length}/${coreCount} 全齐，立刻开做`;
     } else {
@@ -478,6 +500,7 @@ export function scoreSingleRecipe(recipe, { level = 2, moods = [], ingredients =
     matchedCore,
     matchedOpt,
     missingCore,
+    matchedExpiring,
     matchedMoods,
     matchedCustomCount,
     matchReason,
@@ -494,10 +517,11 @@ export function matchRecipes({
   moods = [],
   ingredients = [],
   customIngredients = [],
+  expiringIngredients = [],
   filters = [],
   extraRecipes = [],
 }) {
-  const ctx = { level, moods, ingredients, customIngredients, filters };
+  const ctx = { level, moods, ingredients, customIngredients, expiringIngredients, filters };
   const combined = Array.isArray(extraRecipes) && extraRecipes.length > 0
     ? [...extraRecipes, ...RECIPES]
     : RECIPES;
@@ -695,4 +719,74 @@ export function estimateNutrition(recipe, servings = 1) {
   else if (moods.includes('soup') || moods.includes('gentle')) badge = '暖胃顺口';
 
   return { kcal, protein: p, carbs: c, fat: f, badge };
+}
+
+/**
+ * 智能推荐 2 道「同桌省锅搭配」（干拌配快手汤/解腻凉菜，汤锅配脆香小食或清爽碗，绝不增加洗锅负担）
+ */
+export function suggestMealPairings(recipe, { level = 2, filters = [], extraRecipes = [] } = {}) {
+  if (!recipe) return [];
+  const moods = recipe.moods || [];
+  const isSoup = moods.includes('soup') || /(汤|锅|煲|粥|关东煮|寿喜)/.test(recipe.title || '');
+  const isFresh = moods.includes('fresh');
+  const isHeavy = moods.includes('carb') || moods.includes('bold') || moods.includes('crispy');
+
+  const pool = [...(extraRecipes || []), ...RECIPES].filter(
+    (r) => r.id !== recipe.id && r.level <= Math.min(2, Math.max(1, level)) && recipeMatchesFilters(r, filters)
+  );
+  if (pool.length === 0) return [];
+
+  const scored = pool.map((cand) => {
+    const cm = cand.moods || [];
+    let s = cand.level === 1 ? 24 : 12;
+    s += Math.max(0, 10 - (cand.prepMinutes || 10)) * 2;
+    let pairRole = '清爽加菜';
+
+    if (isSoup) {
+      if (cm.includes('crispy')) {
+        s += 30;
+        pairRole = '配汤解馋脆小食';
+      } else if (cm.includes('fresh') && !cm.includes('soup')) {
+        s += 28;
+        pairRole = '配汤清爽小菜';
+      } else if (cm.includes('soup')) {
+        s -= 25;
+      }
+    } else if (isHeavy) {
+      if (cm.includes('fresh')) {
+        s += 34;
+        pairRole = '解腻爽口搭档';
+      } else if (cm.includes('soup') && cm.includes('gentle')) {
+        s += 32;
+        pairRole = '配饭暖胃快手汤';
+      } else if (cm.includes('soup')) {
+        s += 22;
+        pairRole = '一锅暖汤搭档';
+      }
+    } else if (isFresh) {
+      if (cm.includes('soup') || cm.includes('gentle')) {
+        s += 26;
+        pairRole = '暖胃热饮/暖汤';
+      } else if (cm.includes('crispy')) {
+        s += 24;
+        pairRole = '补足口感脆小食';
+      }
+    }
+
+    const overlap = (cand.coreIngredients || []).filter((x) => (recipe.coreIngredients || []).includes(x)).length;
+    s -= overlap * 10;
+
+    return { recipe: cand, score: s, pairRole };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  const picks = [];
+  const usedRoles = new Set();
+  for (const item of scored) {
+    if (picks.length >= 2) break;
+    if (picks.length === 1 && usedRoles.has(item.pairRole) && scored.length > 3) continue;
+    picks.push(item);
+    usedRoles.add(item.pairRole);
+  }
+  return picks.length < 2 ? scored.slice(0, 2) : picks;
 }

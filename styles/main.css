@@ -3311,6 +3311,174 @@ button.glass-pill:hover {
   }
 }
 
+/* ==========================================================================
+   v7.0 新增组件：临期食材「急」标签、独家改良小记、同桌省锅搭配、热量标签与专注进度条
+   ========================================================================== */
+.selected-chip.is-expiring {
+  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.24);
+}
+
+.chip-expiring-btn,
+.chip-remove-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  border-radius: var(--radius-pill);
+  padding: 1px 6px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.35;
+  transition: var(--ease);
+}
+
+.chip-expiring-btn:hover,
+.chip-remove-btn:hover {
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.chip-expiring-btn.is-active {
+  background: #ffffff;
+  color: #d97706;
+}
+
+.recipe-note-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-light);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.recipe-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.recipe-note-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.recipe-note-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pairing-section {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.pairing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pairing-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px;
+  border-radius: 14px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-light);
+  text-align: left;
+  transition: var(--ease);
+  min-width: 0;
+}
+
+.pairing-card:hover {
+  border-color: var(--accent-border);
+  background: var(--bg-surface);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.pairing-thumb {
+  width: 68px;
+  height: 54px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--bg-subtle);
+}
+
+.pairing-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pairing-role {
+  align-self: flex-start;
+  font-size: 0.67rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--mint-soft);
+  color: var(--mint);
+}
+
+.pairing-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pairing-meta {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.dish-meta-tag.is-kcal {
+  background: var(--sky-soft);
+  color: var(--sky);
+}
+
+.cook-top-progress {
+  width: 100%;
+  height: 4px;
+  background: var(--bg-subtle);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.cook-top-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--mint-bright) 100%);
+  transition: width 0.32s ease;
+}
+
+@media (max-width: 720px) {
+  .recipe-note-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pairing-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -1,5 +1,5 @@
 /**
- * 黄金万能酱汁实验室（12 款）、1 秒救命场景（8 大高频）、懒人少洗锅黑科技（8 条）与松弛成就徽章（16 枚）
+ * 黄金万能酱汁实验室（14 款）、1 秒救命场景（8 大高频）、懒人少洗锅黑科技（8 条）与松弛成就徽章（18 枚）
  */
 
 export const QUICK_RESCUE_PRESETS = [
@@ -291,6 +291,40 @@ export const SAUCE_LAB_FORMULAS = [
     ],
     tip: '最后撒一把压碎的熟花生米，鲜麻中带咔嚓坚果香，拌啥都停不下来！',
   },
+  {
+    id: 'thai-lime-spicy-dip',
+    name: '泰式青柠蒜香酸辣蘸汁',
+    tag: '空气炸锅鸡排 / 白灼虾 / 魔芋丝',
+    mood: '酸爽提神 · 0油解腻',
+    heat: '微辣',
+    bestFor: '空气炸锅鸡排、白灼虾仁、巴沙鱼、魔芋丝、手撕包菜',
+    relatedRecipeIds: ['v7-konjac-crabstick-spicy-bowl', 'airfryer-v7-garlic-shrimp-broccoli', 'v7-tom-yum-shrimp-rice-noodle'],
+    items: [
+      { name: '生抽（或鱼露）', amount: 2, unit: '勺' },
+      { name: '青柠汁或白米醋', amount: 2, unit: '勺' },
+      { name: '蜂蜜或白糖', amount: 1, unit: '勺' },
+      { name: '蒜末 + 小米辣', amount: 1, unit: '勺' },
+      { name: '凉白开', amount: 2, unit: '勺' },
+    ],
+    tip: '炸锅烤完鸡排或烤虾觉得腻时蘸一口，立刻清口解腻！',
+  },
+  {
+    id: 'japanese-goma-salad',
+    name: '日式焙煎胡麻解腻汁',
+    tag: '轻食凉拌 / 菠菜豆腐 / 鸡胸碗',
+    mood: '坚果醇香 · 低脂百搭',
+    heat: '不辣',
+    bestFor: '手撕鸡胸、菠菜老豆腐、油麦菜、黄瓜、水煮西兰花',
+    relatedRecipeIds: ['v7-cold-shredded-chicken-cucumber', 'v7-tofu-spinach-peanut-salad', 'v7-romaine-garlic-oyster-bowl'],
+    items: [
+      { name: '熟白芝麻（压碎）或芝麻酱', amount: 1.5, unit: '勺' },
+      { name: '生抽', amount: 1.5, unit: '勺' },
+      { name: '米醋或陈醋', amount: 1, unit: '勺' },
+      { name: '蜂蜜', amount: 0.5, unit: '勺' },
+      { name: '温水', amount: 2, unit: '勺' },
+    ],
+    tip: '不用买高热量瓶装沙拉酱，家里调料 20 秒就能调出正宗日式焙煎芝麻风味！',
+  },
 ];
 
 export const LAZY_KITCHEN_HACKS = [
@@ -456,6 +490,20 @@ export const KITCHEN_BADGES = [
     name: '省钱小能手 ¥300',
     desc: '累计估算省下外卖费满 ¥300',
     check: (stats) => stats.takeoutMoneySaved >= 300,
+  },
+  {
+    id: 'zero-waste-hero',
+    icon: '♻️',
+    name: '零浪费卫士',
+    desc: '标记快过期食材并亲手做完打卡',
+    check: (stats) => (stats.expiringRescueCount || 0) >= 1,
+  },
+  {
+    id: 'flavor-tuner',
+    icon: '✍️',
+    name: '风味调校师',
+    desc: '为至少 3 道菜谱记下独家改良小记',
+    check: (stats) => (stats.notesCount || 0) >= 3,
   },
 ];
 

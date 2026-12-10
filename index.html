@@ -7,11 +7,11 @@
   <title>一锅治愈所 · 不想洗锅情绪剩菜料理机 — Lazy Mood Kitchen</title>
   <meta
     name="description"
-    content="一锅治愈所 Lazy Mood Kitchen：严格尊重你的洗锅底线，按此刻胃口与 120 种冰箱残菜智能匹配 124 道低洗锅治愈食谱（含空气炸锅垫纸免洗）与边角料万能公式。配备热量与三大营养素估算、星级评分、14天烟火热力条、超市分区买菜清单、12 款黄金酱汁实验室与离线可用。"
+    content="一锅治愈所 Lazy Mood Kitchen：严格尊重你的洗锅底线，按此刻胃口与 120 种冰箱残菜（支持快过期优先消耗）智能匹配 150 道低洗锅治愈食谱与边角料万能公式。配备同桌省锅搭配、热量估算、5星评分与独家改良小记、14天烟火热力条、超市分区买菜清单与 14 款黄金酱汁实验室。"
   />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="一锅治愈所 · Lazy Mood Kitchen" />
-  <meta property="og:description" content="少洗一口锅，多爱自己一点。124 道低洗锅治愈食谱 + 120 种常见食材 + 热量估算 + 一周少洗锅菜单 + 12 款黄金酱汁。" />
+  <meta property="og:description" content="少洗一口锅，多爱自己一点。150 道低洗锅治愈食谱 + 快过期急救消耗 + 同桌省锅搭配 + 热量估算 + 14 款黄金酱汁。" />
   <link
     rel="icon"
     type="image/svg+xml"
@@ -53,7 +53,7 @@
         <button class="nav-tab" data-view="catalog" type="button">
           <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg>
           <span>菜谱库</span>
-          <span id="navCatalogCount" class="nav-badge">100</span>
+          <span id="navCatalogCount" class="nav-badge">150</span>
         </button>
         <button class="nav-tab" data-view="plan" type="button">
           <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
@@ -253,6 +253,8 @@
             <option value="level">按省事程度（少洗锅优先）</option>
             <option value="time">按最快出锅（耗时最短）</option>
             <option value="fridge">按当前冰箱匹配度</option>
+            <option value="rating">按我的星级评分优先</option>
+            <option value="kcal">按估算热量从低到高</option>
           </select>
           <button id="openCustomRecipeBtn" class="btn btn-primary btn-sm" type="button">+ 记私房菜</button>
         </div>
@@ -296,9 +298,9 @@
     <section id="view-sauces" class="view-panel" aria-label="黄金灵魂酱汁实验室">
       <div class="sauce-banner">
         <div>
-          <h2 class="banner-title">黄金万能酱汁实验室（12 款）</h2>
+          <h2 class="banner-title">黄金万能酱汁实验室（14 款）</h2>
           <p class="banner-sub">
-            记住这 10 碗零失手黄金配比，冰箱里任何平平无奇的残菜一锅煮都能瞬间封神；支持人份换算与直达搭配食谱。
+            记住这 14 碗零失手黄金配比，冰箱里任何平平无奇的残菜一锅煮都能瞬间封神；支持人份换算与直达搭配食谱。
           </p>
         </div>
         <div class="serving-switcher" id="sauceServingSwitch" role="group" aria-label="酱汁人份倍数">
@@ -382,6 +384,7 @@
         <button id="closeCookOverlayBtn" class="btn btn-outline btn-sm" type="button">退出下厨</button>
       </div>
     </div>
+    <div class="cook-top-progress" aria-hidden="true"><div id="cookTopProgressFill" class="cook-top-progress-fill"></div></div>
 
     <div class="cook-stage">
       <!-- 食材与酱汁速览抽屉 -->

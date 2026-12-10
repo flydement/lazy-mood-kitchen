@@ -28,6 +28,7 @@ import {
   estimateTakeoutSavings,
   estimateNutrition,
   getIngredientCategoryLabel,
+  suggestMealPairings,
 } from './engine/matcher.js';
 import {
   AMBIENT_MODES,
@@ -370,25 +371,35 @@ function renderWorkbench() {
     }).join('');
   }
 
-  // 03 已选托盘
+  // 03 已选托盘（支持点「急」标记快过期食材优先消化）
   const tray = document.getElementById('selectedTray');
   const allSelected = [...store.ingredients];
+  const expiringSet = new Set(store.expiringIngredients || []);
   if (allSelected.length === 0) {
-    tray.innerHTML = `<span class="tray-hint">不选食材也能按洗锅底线与情绪出菜，或点上方「1秒救命」</span>`;
+    tray.innerHTML = `<span class="tray-hint">不选食材也能按洗锅底线与情绪出菜，或点上方「1秒救命」；已选食材可点「急」优先消耗</span>`;
   } else {
     tray.innerHTML = allSelected
       .map((item) => {
         const isCustom = store.customIngredients.includes(item);
+        const isExpiring = expiringSet.has(item);
         return `
-          <button
-            class="selected-chip ${isCustom ? 'is-custom' : ''}"
-            data-remove-ing="${escapeHtml(item)}"
-            type="button"
-            aria-label="移除 ${escapeHtml(item)}"
-          >
+          <span class="selected-chip ${isCustom ? 'is-custom' : ''} ${isExpiring ? 'is-expiring' : ''}">
+            <button
+              class="chip-expiring-btn ${isExpiring ? 'is-active' : ''}"
+              data-toggle-expiring="${escapeHtml(item)}"
+              type="button"
+              title="${isExpiring ? '已标记快过期，智能推荐将优先消化（点此取消）' : '标记快过期，智能推荐将优先消化它'}"
+              aria-label="${isExpiring ? '取消快过期标记' : '标记快过期'} ${escapeHtml(item)}"
+              aria-pressed="${isExpiring}"
+            >急</button>
             <span>${escapeHtml(item)}</span>
-            <span aria-hidden="true">✕</span>
-          </button>
+            <button
+              class="chip-remove-btn"
+              data-remove-ing="${escapeHtml(item)}"
+              type="button"
+              aria-label="移除 ${escapeHtml(item)}"
+            >✕</button>
+          </span>
         `;
       })
       .join('');
@@ -448,6 +459,7 @@ function runMatching({ forceFormula = false, syncHash = false } = {}) {
     moods: store.moods,
     ingredients: store.ingredients,
     customIngredients: store.customIngredients,
+    expiringIngredients: store.expiringIngredients || [],
     filters: store.filters,
     extraRecipes: store.customRecipes || [],
   });
@@ -496,6 +508,7 @@ function selectRecipeIntoStudio(recipe, { switchToStudio = true, updateHash = tr
       moods: store.moods,
       ingredients: store.ingredients,
       customIngredients: store.customIngredients,
+      expiringIngredients: store.expiringIngredients || [],
       filters: store.filters,
       extraRecipes: store.customRecipes || [],
     });
@@ -516,6 +529,7 @@ function selectRecipeIntoStudio(recipe, { switchToStudio = true, updateHash = tr
         moods: store.moods,
         ingredients: store.ingredients,
         customIngredients: store.customIngredients,
+        expiringIngredients: store.expiringIngredients || [],
       });
 
   checkedSteps.clear();
@@ -610,6 +624,14 @@ function renderActiveRecipe() {
 
   const nutrition = estimateNutrition(r, activeServings);
   const userRating = (store.recipeRatings && store.recipeRatings[r.id]) || 0;
+  const personalNote = (store.recipeNotes && store.recipeNotes[r.id]) || '';
+  const pairings = r.isFormula
+    ? []
+    : suggestMealPairings(r, {
+        level: store.level,
+        filters: store.filters,
+        extraRecipes: store.customRecipes || [],
+      });
   const starButtonsHtml = [1, 2, 3, 4, 5]
     .map(
       (n) => `
@@ -798,6 +820,62 @@ function renderActiveRecipe() {
       </ol>
 
       <div class="plating-callout"><strong>少洗锅收尾：</strong>${escapeHtml(r.platingNote)}</div>
+
+      <div class="recipe-note-box">
+        <div class="recipe-note-head">
+          <span class="recipe-note-title">${svgIcon('note', { size: 14 })} 我的独家改良小记</span>
+          <span class="wb-hint">${personalNote ? '已保存到本地' : '记录少放盐、加芝士等独家调整'}</span>
+        </div>
+        <form id="recipeNoteForm" class="recipe-note-form" data-note-recipe="${escapeHtml(r.id)}">
+          <input
+            class="text-input"
+            name="recipeNote"
+            type="text"
+            maxlength="140"
+            value="${escapeHtml(personalNote)}"
+            placeholder="例如：少放半勺生抽、出锅前多加一把葱花和芝士…"
+            aria-label="这道菜的独家改良小记"
+          />
+          <button class="btn btn-soft btn-sm" type="submit">保存小记</button>
+        </form>
+      </div>
+
+      ${
+        pairings.length > 0
+          ? `
+        <div class="pairing-section">
+          <div class="block-head" style="margin-bottom:10px;">
+            <h3 class="block-title">${svgIcon('sparkle', { size: 15 })} 同桌省锅搭配（凑一顿热乎）</h3>
+            <span class="wb-hint">均符合当前低洗锅与忌口偏好</span>
+          </div>
+          <div class="pairing-grid">
+            ${pairings
+              .map(
+                (p) => `
+              <button class="pairing-card" data-open-pairing="${escapeHtml(p.recipe.id)}" type="button">
+                <img
+                  class="pairing-thumb"
+                  src="${escapeHtml(p.recipe.cover)}"
+                  alt="${escapeHtml(p.recipe.title)}"
+                  width="128"
+                  height="100"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div class="pairing-info">
+                  <span class="pairing-role">${escapeHtml(p.pairRole)}</span>
+                  <div class="pairing-title">${escapeHtml(p.recipe.title)}</div>
+                  <div class="pairing-meta">Lv.${p.recipe.level} · ${p.recipe.prepMinutes}分 · ${escapeHtml(p.recipe.dishCost)}</div>
+                </div>
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `
+          : ''
+      }
     </div>
   `;
 }
@@ -901,8 +979,12 @@ function renderCatalog() {
         moods: store.moods,
         ingredients: store.ingredients,
         customIngredients: store.customIngredients,
+        expiringIngredients: store.expiringIngredients || [],
       }),
     ])
+  );
+  const kcalMap = new Map(
+    allRecipes.map((r) => [r.id, estimateNutrition(r, 1).kcal])
   );
 
   const list = allRecipes.filter((r) => {
@@ -944,6 +1026,11 @@ function renderCatalog() {
     list.sort((a, b) => a.prepMinutes - b.prepMinutes || a.level - b.level);
   } else if (catalogFilters.sort === 'fridge') {
     list.sort((a, b) => (scoredMap.get(b.id)?.score || 0) - (scoredMap.get(a.id)?.score || 0));
+  } else if (catalogFilters.sort === 'rating') {
+    const ratings = store.recipeRatings || {};
+    list.sort((a, b) => (ratings[b.id] || 0) - (ratings[a.id] || 0) || a.level - b.level);
+  } else if (catalogFilters.sort === 'kcal') {
+    list.sort((a, b) => (kcalMap.get(a.id) || 0) - (kcalMap.get(b.id) || 0) || a.level - b.level);
   } else {
     list.sort((a, b) => a.level - b.level || a.prepMinutes - b.prepMinutes);
   }
@@ -1026,6 +1113,7 @@ function renderCatalog() {
           <div class="dish-card-tags">
             ${r.isCustom ? '<span class="dish-meta-tag is-custom">我的私房菜</span>' : ''}
             <span class="dish-meta-tag">${escapeHtml(appliance)}</span>
+            <span class="dish-meta-tag is-kcal">≈${kcalMap.get(r.id) || 0} kcal</span>
             ${ratingBadge}
             ${matchBadge}
             ${cookedBadge}
@@ -1676,6 +1764,10 @@ function renderFocusCookStep() {
   updateVoiceBtnState();
 
   document.getElementById('cookStepKicker').textContent = `第 ${cookState.stepIndex + 1} / ${steps.length} 步`;
+  const topFill = document.getElementById('cookTopProgressFill');
+  if (topFill && steps.length > 0) {
+    topFill.style.width = `${Math.round(((cookState.stepIndex + 1) / steps.length) * 100)}%`;
+  }
   document.getElementById('cookProgressDots').innerHTML = steps
     .map((_, idx) => {
       const cls =
@@ -1814,6 +1906,12 @@ function recordCookedMeal(recipe) {
   const dateLabel = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const pots = recipe.potsSaved || 2;
   const savedYuan = estimateTakeoutSavings(recipe.estimatedCost);
+  const expiringSet = new Set(store.expiringIngredients || []);
+  const recipeIngs = [
+    ...(recipe.coreIngredients || []),
+    ...(recipe.optionalIngredients || []),
+  ];
+  const rescuedExpiring = expiringSet.size > 0 && recipeIngs.some((ing) => expiringSet.has(ing));
 
   store.diary.unshift({
     logId: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1823,6 +1921,7 @@ function recordCookedMeal(recipe) {
     potsSaved: pots,
     savedYuan,
     isFormula: Boolean(recipe.isFormula),
+    rescuedExpiring,
     dateLabel,
     dateKey,
     timestamp: now.toISOString(),
@@ -1834,7 +1933,9 @@ function recordCookedMeal(recipe) {
   cookedRecentlyId = recipe.id;
   updateHeaderBadges();
   playKitchenChime('timer');
-  showToast(`打卡成功！本顿少洗 ${pots} 口锅、约省 ¥${savedYuan}，好好享用热饭吧！`);
+  showToast(
+    `打卡成功！本顿少洗 ${pots} 口锅、约省 ¥${savedYuan}${rescuedExpiring ? '，还成功消化了快过期食材！' : '，好好享用热饭吧！'}`
+  );
   checkNewBadges(prevBadges);
   if (activeView === 'studio') renderActiveRecipe();
   if (activeView === 'diary') renderDiaryView();
@@ -2214,6 +2315,7 @@ function bindEvents() {
     activeRescueId = null;
     store.ingredients = [...preset.items];
     store.customIngredients = [];
+    store.expiringIngredients = [];
     saveStore(store);
     renderRescueStrip();
     renderWorkbench();
@@ -2273,6 +2375,7 @@ function bindEvents() {
     store.moods = [...preset.moods];
     store.ingredients = [...preset.ingredients];
     store.customIngredients = [];
+    store.expiringIngredients = [];
     saveStore(store);
     renderRescueStrip();
     renderWorkbench();
@@ -2323,6 +2426,7 @@ function bindEvents() {
     const item = chip.dataset.toggleIng;
     if (store.ingredients.includes(item)) {
       store.ingredients = store.ingredients.filter((i) => i !== item);
+      store.expiringIngredients = (store.expiringIngredients || []).filter((i) => i !== item);
     } else {
       store.ingredients.push(item);
     }
@@ -2333,12 +2437,29 @@ function bindEvents() {
   });
 
   document.getElementById('selectedTray').addEventListener('click', (e) => {
+    const expBtn = e.target.closest('[data-toggle-expiring]');
+    if (expBtn) {
+      const item = expBtn.dataset.toggleExpiring;
+      const cur = store.expiringIngredients || [];
+      if (cur.includes(item)) {
+        store.expiringIngredients = cur.filter((i) => i !== item);
+        showToast(`已取消「${item}」的优先消化标记`);
+      } else {
+        store.expiringIngredients = [...cur, item];
+        showToast(`已标记「${item}」快过期，智能推荐将优先消化它！`);
+      }
+      saveStore(store);
+      renderWorkbench();
+      runMatching();
+      return;
+    }
     const chip = e.target.closest('[data-remove-ing]');
     if (!chip) return;
     activeRescueId = null;
     const item = chip.dataset.removeIng;
     store.ingredients = store.ingredients.filter((i) => i !== item);
     store.customIngredients = store.customIngredients.filter((i) => i !== item);
+    store.expiringIngredients = (store.expiringIngredients || []).filter((i) => i !== item);
     saveStore(store);
     renderRescueStrip();
     renderWorkbench();
@@ -2348,6 +2469,7 @@ function bindEvents() {
   document.getElementById('clearIngBtn').addEventListener('click', () => {
     store.ingredients = [];
     store.customIngredients = [];
+    store.expiringIngredients = [];
     activeRescueId = null;
     saveStore(store);
     renderRescueStrip();
@@ -2546,11 +2668,42 @@ function bindEvents() {
       renderActiveRecipe();
       return;
     }
+    const pairingBtn = e.target.closest('[data-open-pairing]');
+    if (pairingBtn) {
+      const found = getAllRecipes().find((x) => x.id === pairingBtn.dataset.openPairing);
+      if (found) {
+        selectRecipeIntoStudio(found, { switchToStudio: false, updateHash: true });
+        document.getElementById('recipeStage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showToast(`已切换至同桌搭档「${found.title}」`);
+      }
+      return;
+    }
     const timerTrigger = e.target.closest('[data-step-timer-idx]');
     if (timerTrigger) {
       openFocusCookMode(Number(timerTrigger.dataset.stepTimerIdx) || 0);
       toggleTimer();
     }
+  });
+
+  document.getElementById('recipeStage').addEventListener('submit', (e) => {
+    const noteForm = e.target.closest('#recipeNoteForm');
+    if (!noteForm) return;
+    e.preventDefault();
+    const rid = noteForm.dataset.noteRecipe;
+    if (!rid) return;
+    const prevBadges = getUnlockedBadgeIds(computeKitchenStats(store), KITCHEN_BADGES);
+    const val = (noteForm.elements.recipeNote?.value || '').trim().slice(0, 140);
+    if (!store.recipeNotes) store.recipeNotes = {};
+    if (val) {
+      store.recipeNotes[rid] = val;
+    } else {
+      delete store.recipeNotes[rid];
+    }
+    saveStore(store);
+    renderActiveRecipe();
+    if (activeView === 'diary') renderDiaryView();
+    showToast(val ? '已保存这道菜的独家改良小记！' : '已清空这道菜的小记');
+    checkNewBadges(prevBadges);
   });
 
   // 备选卡片点击（切换后同步刷新备选网格，绝不出现自重复）

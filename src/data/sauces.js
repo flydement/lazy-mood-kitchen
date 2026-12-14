@@ -1,5 +1,5 @@
 /**
- * 黄金万能酱汁实验室（14 款）、1 秒救命场景（8 大高频）、懒人少洗锅黑科技（8 条）与松弛成就徽章（18 枚）
+ * 黄金万能酱汁实验室（16 款）、1 秒救命场景（8 大高频）、懒人少洗锅黑科技（8 条）与松弛成就徽章（20 枚）
  */
 
 export const QUICK_RESCUE_PRESETS = [
@@ -325,6 +325,40 @@ export const SAUCE_LAB_FORMULAS = [
     ],
     tip: '不用买高热量瓶装沙拉酱，家里调料 20 秒就能调出正宗日式焙煎芝麻风味！',
   },
+  {
+    id: 'cantonese-claypot-soy',
+    name: '广式煲仔饭灵魂甜豉油',
+    tag: '电饭煲煲仔饭 / 肠粉 / 白灼青菜',
+    mood: '鲜甜回甘 · 老广灵魂',
+    heat: '不辣',
+    bestFor: '广式腊肠焖饭、滑蛋牛肉饭、白灼菜心、蒸鱼排',
+    relatedRecipeIds: ['v8-claypot-cantonese-sausage-rice', 'v8-bento-salmon-corn-butter-rice', 'v7-kimchi-sausage-egg-rice-bowl'],
+    items: [
+      { name: '生抽（或蒸鱼豉油）', amount: 2.5, unit: '勺' },
+      { name: '白糖或冰糖', amount: 0.5, unit: '勺' },
+      { name: '蚝油', amount: 0.5, unit: '勺' },
+      { name: '温开水', amount: 1.5, unit: '勺' },
+      { name: '熟香油', amount: 0.5, unit: '勺' },
+    ],
+    tip: '沿滚烫饭边淋一圈再闷 30 秒，滋啦一声激出正宗广式煲仔焦香！',
+  },
+  {
+    id: 'bento-blackpepper-glaze',
+    name: '黑椒蒜香便当万用焖汁',
+    tag: '带饭便当 / 口蘑肥牛 / 杏鲍菇',
+    mood: '浓醇不腥 · 复热绝配',
+    heat: '微辣',
+    bestFor: '口蘑肥牛、鸡腿肉、杏鲍菇、午餐肉、西兰花带饭',
+    relatedRecipeIds: ['v8-bento-blackpepper-mushroom-beef', 'v8-bento-king-oyster-ham-stirfry', 'v7-blackpepper-beef-egg-don'],
+    items: [
+      { name: '黑椒汁（或黑胡椒碎）', amount: 2, unit: '勺' },
+      { name: '生抽', amount: 1, unit: '勺' },
+      { name: '蚝油', amount: 0.5, unit: '勺' },
+      { name: '蜂蜜或白糖', amount: 0.5, unit: '勺' },
+      { name: '清水', amount: 3, unit: '勺' },
+    ],
+    tip: '黑椒和蒜香能完美盖住隔夜复热味，第二天在公司微波炉一叮依然鲜嫩多汁！',
+  },
 ];
 
 export const LAZY_KITCHEN_HACKS = [
@@ -504,6 +538,20 @@ export const KITCHEN_BADGES = [
     name: '风味调校师',
     desc: '为至少 3 道菜谱记下独家改良小记',
     check: (stats) => (stats.notesCount || 0) >= 3,
+  },
+  {
+    id: 'quick-breakfast-pro',
+    icon: '☀️',
+    name: '快手烟火家',
+    desc: '完成至少 3 顿 10 分钟内极速料理',
+    check: (stats) => (stats.quickUnder10Cooked || 0) >= 3,
+  },
+  {
+    id: 'variety-explorer',
+    icon: '🌈',
+    name: '百味探索者',
+    desc: '累计亲手打卡做过 10 道不同菜谱',
+    check: (stats) => (stats.distinctRecipesCooked || 0) >= 10,
   },
 ];
 

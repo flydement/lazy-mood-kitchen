@@ -1,6 +1,6 @@
 /**
- * 本地治愈食记、收藏、主题、饮食偏好、买菜清单、周计划、星级评价、菜谱改良小记与快过期急救存储引擎（v7.0）
- * 兼容旧版 v1/v3/v4/v5/v6 localStorage 数据并平滑升级
+ * 本地治愈食记、收藏、主题、饮食偏好、买菜清单、周计划、星级评价、菜谱改良小记、快过期急救与每日热量预算存储引擎（v8.0）
+ * 兼容旧版 v1/v3/v4/v5/v6/v7 localStorage 数据并平滑升级
  */
 
 const STORAGE_KEY = 'lazy_mood_kitchen_v3';
@@ -26,6 +26,7 @@ const DEFAULT_STATE = {
   customRecipes: [], // user-created private lazy recipes
   recipeRatings: {}, // { [recipeId]: 1..5 }
   recipeNotes: {}, // { [recipeId]: '我的独家改良小记' }
+  dailyKcalGoal: 1800, // daily calorie target for diary tracker
   cookedDates: [], // array of 'YYYY-MM-DD' strings
   totalPotsSaved: 0,
   legacyPotsOffset: 0,
@@ -142,6 +143,10 @@ function sanitizeStore(parsed) {
       : [],
     recipeRatings,
     recipeNotes,
+    dailyKcalGoal:
+      Number.isFinite(Number(parsed.dailyKcalGoal)) && Number(parsed.dailyKcalGoal) >= 1000 && Number(parsed.dailyKcalGoal) <= 4000
+        ? Math.round(Number(parsed.dailyKcalGoal))
+        : 1800,
     cookedDates: [...cookedDatesSet].sort(),
     legacyPotsOffset,
     totalPotsSaved: diaryPots + legacyPotsOffset,
@@ -179,6 +184,8 @@ export function saveStore(store) {
 
 function computeStreakAndHeatmap(diary, cookedDates) {
   const dateCounts = {};
+  const dateKcals = {};
+  const dateProteins = {};
   (cookedDates || []).forEach((dk) => {
     if (DATE_KEY_RE.test(dk)) dateCounts[dk] = Math.max(dateCounts[dk] || 0, 1);
   });
@@ -191,6 +198,8 @@ function computeStreakAndHeatmap(diary, cookedDates) {
           : '';
     if (dk) {
       dateCounts[dk] = (dateCounts[dk] || 0) + 1;
+      dateKcals[dk] = (dateKcals[dk] || 0) + (Number(d.kcal) > 0 ? Number(d.kcal) : 420);
+      dateProteins[dk] = (dateProteins[dk] || 0) + (Number(d.protein) > 0 ? Number(d.protein) : 20);
     }
   });
 
@@ -241,11 +250,19 @@ function computeStreakAndHeatmap(diary, cookedDates) {
       dateKey,
       shortLabel: `${dt.getMonth() + 1}/${dt.getDate()}`,
       count: dateCounts[dateKey] || 0,
+      kcal: dateKcals[dateKey] || 0,
       isToday: offset === 0,
     });
   }
 
-  return { currentStreak, longestStreak, last14DaysActivity };
+  return {
+    currentStreak,
+    longestStreak,
+    last14DaysActivity,
+    todayKcal: dateKcals[todayKey] || 0,
+    todayProtein: dateProteins[todayKey] || 0,
+    todayCookedCount: dateCounts[todayKey] || 0,
+  };
 }
 
 export function computeKitchenStats(store) {
@@ -270,6 +287,7 @@ export function computeKitchenStats(store) {
   const ratedCount = store.recipeRatings ? Object.keys(store.recipeRatings).length : 0;
   const notesCount = store.recipeNotes ? Object.keys(store.recipeNotes).length : 0;
   const expiringRescueCount = diary.filter((d) => Boolean(d.rescuedExpiring)).length;
+  const quickUnder10Cooked = diary.filter((d) => Number(d.prepMinutes || 0) > 0 && Number(d.prepMinutes) <= 10).length;
 
   const levelCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
   const cookedByRecipe = {};
@@ -278,11 +296,16 @@ export function computeKitchenStats(store) {
     if (d.recipeId) cookedByRecipe[d.recipeId] = (cookedByRecipe[d.recipeId] || 0) + 1;
   });
   const distinctLevels = Object.values(levelCounts).filter((n) => n > 0).length;
+  const distinctRecipesCooked = Object.keys(cookedByRecipe).length;
 
-  const { currentStreak, longestStreak, last14DaysActivity } = computeStreakAndHeatmap(
-    diary,
-    store.cookedDates || []
-  );
+  const {
+    currentStreak,
+    longestStreak,
+    last14DaysActivity,
+    todayKcal,
+    todayProtein,
+    todayCookedCount,
+  } = computeStreakAndHeatmap(diary, store.cookedDates || []);
 
   return {
     totalCooked,
@@ -294,6 +317,8 @@ export function computeKitchenStats(store) {
     hasWeeklyPlan,
     formulaUsed,
     distinctLevels,
+    distinctRecipesCooked,
+    quickUnder10Cooked,
     levelCounts,
     cookedByRecipe,
     customRecipesCount,
@@ -303,6 +328,10 @@ export function computeKitchenStats(store) {
     currentStreak,
     longestStreak,
     last14DaysActivity,
+    todayKcal,
+    todayProtein,
+    todayCookedCount,
+    dailyKcalGoal: Number(store.dailyKcalGoal) || 1800,
     favoritesCount: (store.favorites || []).length,
     uncheckedShoppingCount: (store.shoppingList || []).filter((i) => !i.checked).length,
   };
@@ -316,7 +345,7 @@ export function exportKitchenBackup(store) {
   return JSON.stringify(
     {
       app: 'lazy-mood-kitchen',
-      version: 7.0,
+      version: 8.0,
       exportedAt: new Date().toISOString(),
       data: store,
     },

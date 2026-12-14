@@ -1,12 +1,13 @@
 /**
- * 一锅治愈所 · Lazy Mood Kitchen v7.0
- * 150 道原创低洗锅治愈食谱库 + 120 种日常冰箱食材 + 全量食材平替与中文俗名词典
+ * 一锅治愈所 · Lazy Mood Kitchen v8.0
+ * 180 道原创低洗锅治愈食谱库 + 130 种日常冰箱食材 + 全量食材平替与中文俗名词典
  */
 
 import { EXTRA_RECIPES } from './recipesExtra.js';
 import { V5_RECIPES } from './recipesV5.js';
 import { V6_RECIPES } from './recipesV6.js';
 import { V7_RECIPES } from './recipesV7.js';
+import { V8_RECIPES } from './recipesV8.js';
 
 export const LAZY_LEVELS = [
   {
@@ -110,7 +111,9 @@ export const INGREDIENT_CATEGORIES = [
       "咸鸭蛋",
       "鹌鹑蛋",
       "油豆腐泡",
-      "椰浆"
+      "椰浆",
+      "马苏里拉芝士",
+      "卤蛋"
     ]
   },
   {
@@ -136,7 +139,9 @@ export const INGREDIENT_CATEGORIES = [
       "红薯",
       "贝贝南瓜",
       "山药",
-      "魔芋丝"
+      "魔芋丝",
+      "全麦贝果",
+      "荞麦面"
     ]
   },
   {
@@ -174,7 +179,9 @@ export const INGREDIENT_CATEGORIES = [
       "蒜苔",
       "油麦菜",
       "银耳",
-      "蓝莓"
+      "蓝莓",
+      "芋头",
+      "香菜"
     ]
   },
   {
@@ -203,7 +210,9 @@ export const INGREDIENT_CATEGORIES = [
       "冻饺子",
       "速冻馄饨",
       "鱼豆腐",
-      "鸡排"
+      "鸡排",
+      "三文鱼",
+      "鸡脆骨"
     ]
   },
   {
@@ -238,7 +247,9 @@ export const INGREDIENT_CATEGORIES = [
       "抹茶粉",
       "花生米",
       "蒜蓉辣酱",
-      "黑椒汁"
+      "黑椒汁",
+      "花生酱",
+      "甜豉油"
     ]
   }
 ];
@@ -392,7 +403,18 @@ export const INGREDIENT_ALIASES = {
   "蒜蓉酱": "蒜蓉辣酱",
   "香煎鸡排": "鸡排",
   "黑胡椒酱": "黑椒汁",
-  "黑椒酱": "黑椒汁"
+  "黑椒酱": "黑椒汁",
+  "马苏里拉碎": "马苏里拉芝士",
+  "拉丝芝士": "马苏里拉芝士",
+  "茶叶蛋": "卤蛋",
+  "贝果": "全麦贝果",
+  "荞麦": "荞麦面",
+  "荔浦芋头": "芋头",
+  "芫荽": "香菜",
+  "三文鱼排": "三文鱼",
+  "掌中宝": "鸡脆骨",
+  "煲仔饭酱油": "甜豉油",
+  "蒸鱼豉油": "甜豉油"
 };
 
 export const INGREDIENT_SWAPS = {
@@ -515,7 +537,17 @@ export const INGREDIENT_SWAPS = {
   "蒜蓉辣酱": ["老干妈 + 蒜末", "韩式辣酱", "豆瓣酱半勺"],
   "鸡排": ["鸡胸肉", "去骨鸡腿肉", "午餐肉"],
   "黑椒汁": ["蚝油 1 勺 + 生抽 1 勺 + 黑胡椒", "照烧汁"],
-  "蓝莓": ["香蕉片", "草莓 / 圣女果", "葡萄干"]
+  "蓝莓": ["香蕉片", "草莓 / 圣女果", "葡萄干"],
+  "马苏里拉芝士": ["芝士片撕碎", "咸蛋黄碎", "黄油 + 牛奶"],
+  "卤蛋": ["水煮蛋", "煎蛋", "皮蛋"],
+  "全麦贝果": ["厚吐司", "馒头切片", "法棍 / 餐包"],
+  "荞麦面": ["细挂面", "魔芋丝", "龙口粉丝"],
+  "芋头": ["土豆", "红薯", "山药"],
+  "香菜": ["葱花", "生菜碎", "省略也不影响"],
+  "三文鱼": ["巴沙鱼", "虾仁", "去骨鸡腿肉"],
+  "鸡脆骨": ["鸡腿肉丁", "鸡翅中", "鸡胸肉丁"],
+  "花生酱": ["芝麻酱", "蜂蜜 + 坚果碎", "沙拉酱"],
+  "甜豉油": ["生抽 2 勺 + 白糖 半勺 + 蚝油 半勺", "照烧汁"]
 };
 
 export function getRecipeAppliance(recipe) {
@@ -551,9 +583,11 @@ export const DIETARY_FILTERS = [
 
 export const FRIDGE_PRESETS = [
   { id: 'rental', label: '租房标配', items: ['鸡蛋', '挂面', '番茄', '青菜'] },
+  { id: 'breakfast', label: '5分钟早餐', items: ['鸡蛋', '吐司', '牛奶', '香蕉'] },
+  { id: 'bento', label: '打工人带饭', items: ['鸡腿肉', '西兰花', '口蘑', '隔夜米饭'] },
   { id: 'airfryer', label: '空气炸锅党', items: ['鸡翅', '土豆', '烤冷面', '金针菇'] },
   { id: 'freezer', label: '冷冻囤货', items: ['肥牛卷', '冻饺子', '金针菇', '速冻馄饨'] },
-  { id: 'fitness', label: '轻食减脂', items: ['鸡胸肉', '西兰花', '嫩豆腐', '魔芋丝'] },
+  { id: 'fitness', label: '轻食减脂', items: ['鸡胸肉', '西兰花', '嫩豆腐', '荞麦面'] },
   { id: 'overtime', label: '加班续命', items: ['方便面', '金枪鱼罐头', '燕麦片', '紫菜'] },
   { id: 'midnight', label: '深夜放纵', items: ['方便面', '芝士片', '午餐肉', '泡菜'] },
 ];
@@ -562,6 +596,7 @@ const MEAT_CORE_SET = new Set([
   '午餐肉', '肥牛卷', '肥羊卷', '火腿肠', '培根', '五花肉', '广式腊肠',
   '鸡胸肉', '鸡腿肉', '鸡翅', '肉末', '卤牛肉', '肉松', '牛肉丸', '虾仁',
   '蟹柳', '巴沙鱼', '金枪鱼罐头', '鸭血', '冻饺子', '速冻馄饨', '鱼豆腐', '鸡排',
+  '三文鱼', '鸡脆骨',
 ]);
 
 const SPICY_CORE_SET = new Set([
@@ -2538,5 +2573,6 @@ export const RECIPES = [
   ...EXTRA_RECIPES,
   ...V5_RECIPES,
   ...V6_RECIPES,
-  ...V7_RECIPES
+  ...V7_RECIPES,
+  ...V8_RECIPES
 ];

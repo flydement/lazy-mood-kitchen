@@ -64,12 +64,23 @@ let checkedSteps = new Set();
 let activeSwapIng = null;
 let cookedRecentlyId = null;
 
+// Catalog scenes (v8.0)
+const CATALOG_SCENES = [
+  { id: 'all', label: '全部场景' },
+  { id: 'breakfast', label: '快手早餐' },
+  { id: 'bento', label: '打工人带饭' },
+  { id: 'under10', label: '10分钟极速' },
+  { id: 'highprotein', label: '高蛋白 ≥25g' },
+  { id: 'night', label: '深夜解馋' },
+];
+
 // Catalog filters
 const catalogFilters = {
   keyword: '',
   level: 'all',
   appliance: '全部厨具',
   mood: 'all',
+  scene: 'all',
   onlyFav: false,
   onlyCustom: false,
   onlyReady: false,
@@ -965,6 +976,14 @@ function renderCatalog() {
     ),
   ].join('');
 
+  const sceneFilterEl = document.getElementById('catalogSceneFilters');
+  if (sceneFilterEl) {
+    sceneFilterEl.innerHTML = CATALOG_SCENES.map(
+      (s) =>
+        `<button class="filter-pill ${catalogFilters.scene === s.id ? 'is-active' : ''}" data-cat-scene="${s.id}" type="button">${escapeHtml(s.label)}</button>`
+    ).join('');
+  }
+
   const rawKw = catalogFilters.keyword.trim();
   const kwLower = rawKw.toLowerCase();
   const resolvedKw = resolveIngredientInput(rawKw).canonical.toLowerCase();
@@ -983,8 +1002,11 @@ function renderCatalog() {
       }),
     ])
   );
+  const nutMap = new Map(
+    allRecipes.map((r) => [r.id, estimateNutrition(r, 1)])
+  );
   const kcalMap = new Map(
-    allRecipes.map((r) => [r.id, estimateNutrition(r, 1).kcal])
+    allRecipes.map((r) => [r.id, nutMap.get(r.id)?.kcal || 0])
   );
 
   const list = allRecipes.filter((r) => {
@@ -998,6 +1020,36 @@ function renderCatalog() {
       }
     }
     if (catalogFilters.mood !== 'all' && !(r.moods || []).includes(catalogFilters.mood)) return false;
+    if (catalogFilters.scene !== 'all') {
+      if (catalogFilters.scene === 'breakfast') {
+        const isBreakfast =
+          r.id.includes('breakfast') ||
+          (r.categoryTag || '').includes('早餐') ||
+          r.title.includes('早餐') ||
+          r.title.includes('吐司') ||
+          r.title.includes('贝果') ||
+          r.title.includes('燕麦');
+        if (!isBreakfast) return false;
+      } else if (catalogFilters.scene === 'bento') {
+        const isBento =
+          r.id.includes('bento') ||
+          (r.categoryTag || '').includes('带饭') ||
+          (r.categoryTag || '').includes('便当') ||
+          r.title.includes('便当') ||
+          r.title.includes('带饭');
+        if (!isBento) return false;
+      } else if (catalogFilters.scene === 'under10') {
+        if ((r.prepMinutes || 10) > 10) return false;
+      } else if (catalogFilters.scene === 'highprotein') {
+        if ((nutMap.get(r.id)?.protein || 0) < 25) return false;
+      } else if (catalogFilters.scene === 'night') {
+        const isNight =
+          (r.moods || []).includes('midnight') ||
+          (r.categoryTag || '').includes('宵夜') ||
+          r.id.includes('airfryer-v8');
+        if (!isNight) return false;
+      }
+    }
     if (catalogFilters.onlyFav && !favIdSet.has(r.id)) return false;
     if (catalogFilters.onlyCustom && !r.isCustom) return false;
     if (catalogFilters.onlyReady) {
@@ -1042,6 +1094,7 @@ function renderCatalog() {
     catalogFilters.mood !== 'all' ||
     catalogFilters.onlyFav ||
     catalogFilters.onlyCustom ||
+    catalogFilters.scene !== 'all' ||
     catalogFilters.onlyReady ||
     (store.filters || []).length > 0;
 
@@ -1312,7 +1365,7 @@ function renderWeeklyPlan() {
         </div>
         <div class="plan-day-body">
           <button class="plan-day-title" data-open-plan-recipe="${escapeHtml(r.id)}" type="button">${escapeHtml(r.title)}</button>
-          <div class="plan-day-meta">${escapeHtml(appliance)} · ${escapeHtml(r.dishCost)} · ${escapeHtml(r.estimatedCost)}</div>
+          <div class="plan-day-meta">${escapeHtml(appliance)} · ${escapeHtml(r.dishCost)} · ${escapeHtml(r.estimatedCost)} · ≈${estimateNutrition(r, 1).kcal} kcal</div>
           <div class="plan-day-ings">核心料：${escapeHtml(coreText)}</div>
           <div class="plan-day-actions">
             <button class="btn btn-ghost btn-sm" data-swap-plan-day="${idx}" type="button">${svgIcon('refresh', { size: 13 })} 换一道</button>
@@ -1502,13 +1555,43 @@ function renderDiaryView() {
     </div>
   `;
 
+  const calorieEl = document.getElementById('diaryCalorieCard');
+  if (calorieEl) {
+    const todayKcal = stats.todayKcal || 0;
+    const goal = stats.dailyKcalGoal || 1800;
+    const pct = Math.min(100, Math.round((todayKcal / goal) * 100));
+    const isOver = todayKcal > goal;
+    const diff = Math.abs(goal - todayKcal);
+    const goalButtons = [1400, 1600, 1800, 2200]
+      .map(
+        (g) =>
+          `<button class="kcal-goal-btn ${goal === g ? 'is-active' : ''}" data-kcal-goal="${g}" type="button">${g} kcal</button>`
+      )
+      .join('');
+    calorieEl.innerHTML = `
+      <div class="kcal-card-head">
+        <strong style="font-size:0.9rem; display:inline-flex; align-items:center; gap:6px;">${svgIcon('flame', { size: 15 })} 今日热饭热量目标</strong>
+        <div class="kcal-goal-pills">${goalButtons}</div>
+      </div>
+      <div class="kcal-metrics-row">
+        <span><strong>${todayKcal}</strong> / ${goal} kcal</span>
+        <span>今日蛋白 <strong>${stats.todayProtein || 0}g</strong></span>
+        <span>今日已做 <strong>${stats.todayCookedCount || 0} 顿</strong></span>
+        <span>${isOver ? `超出 ${diff} kcal` : `剩余预算 ${diff} kcal`}</span>
+      </div>
+      <div class="kcal-progress-track">
+        <div class="kcal-progress-fill ${isOver ? 'is-over' : ''}" style="width:${pct}%"></div>
+      </div>
+    `;
+  }
+
   const heatmapEl = document.getElementById('diaryHeatmapCard');
   if (heatmapEl) {
     const cells = (stats.last14DaysActivity || [])
       .map((day) => {
         const lv = day.count >= 2 ? 'lv-2' : day.count === 1 ? 'lv-1' : 'lv-0';
         return `
-          <div class="heatmap-day ${day.isToday ? 'is-today' : ''}" title="${day.dateKey}：${day.count} 顿热饭">
+          <div class="heatmap-day ${day.isToday ? 'is-today' : ''}" title="${day.dateKey}：${day.count} 顿热饭${day.kcal ? ` · ≈${day.kcal} kcal` : ''}">
             <div class="heatmap-cell ${lv}">${day.count > 0 ? day.count : ''}</div>
             <span class="heatmap-date">${day.isToday ? '今天' : day.shortLabel}</span>
           </div>
@@ -1567,6 +1650,34 @@ function renderDiaryView() {
       </div>
     `;
   }).join('');
+
+  const notesBox = document.getElementById('diaryNotesBox');
+  if (notesBox) {
+    const noteEntries = Object.entries(store.recipeNotes || {}).filter(([, val]) => Boolean(val && val.trim()));
+    if (noteEntries.length === 0) {
+      notesBox.style.display = 'none';
+      notesBox.innerHTML = '';
+    } else {
+      const allMap = new Map(getAllRecipes().map((r) => [r.id, r]));
+      notesBox.style.display = 'block';
+      notesBox.innerHTML = `
+        <h3 class="block-title" style="margin-bottom:12px;">${svgIcon('note', { size: 15 })} 我的菜谱独家改良心得墙（${noteEntries.length} 条）</h3>
+        <div class="diary-notes-grid">
+          ${noteEntries
+            .map(([rid, val]) => {
+              const title = allMap.get(rid)?.title || rid;
+              return `
+                <button class="diary-note-item" data-open-noted-recipe="${escapeHtml(rid)}" type="button">
+                  <div class="diary-note-item-title">${escapeHtml(title)}</div>
+                  <div class="diary-note-item-text">${escapeHtml(val.trim())}</div>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+    }
+  }
 
   const favEl = document.getElementById('favoritesList');
   if (store.favorites.length === 0) {
@@ -1906,6 +2017,7 @@ function recordCookedMeal(recipe) {
   const dateLabel = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const pots = recipe.potsSaved || 2;
   const savedYuan = estimateTakeoutSavings(recipe.estimatedCost);
+  const nut = estimateNutrition(recipe, activeServings || 1);
   const expiringSet = new Set(store.expiringIngredients || []);
   const recipeIngs = [
     ...(recipe.coreIngredients || []),
@@ -1918,6 +2030,9 @@ function recordCookedMeal(recipe) {
     recipeId: recipe.id,
     title: recipe.title,
     level: recipe.level,
+    prepMinutes: recipe.prepMinutes || 10,
+    kcal: nut.kcal,
+    protein: nut.protein,
     potsSaved: pots,
     savedYuan,
     isFormula: Boolean(recipe.isFormula),
@@ -2778,12 +2893,19 @@ function bindEvents() {
     catalogFilters.mood = b.dataset.catMood;
     renderCatalog();
   });
+  document.getElementById('catalogSceneFilters')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat-scene]');
+    if (!b) return;
+    catalogFilters.scene = b.dataset.catScene;
+    renderCatalog();
+  });
 
   const resetCatalogFilters = () => {
     catalogFilters.keyword = '';
     catalogFilters.level = 'all';
     catalogFilters.appliance = '全部厨具';
     catalogFilters.mood = 'all';
+    catalogFilters.scene = 'all';
     catalogFilters.onlyFav = false;
     catalogFilters.onlyCustom = false;
     catalogFilters.onlyReady = false;
@@ -2894,6 +3016,24 @@ function bindEvents() {
   });
 
   // 食记与收藏事件
+  document.getElementById('diaryCalorieCard')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-kcal-goal]');
+    if (!btn) return;
+    const nextGoal = Number(btn.dataset.kcalGoal);
+    if (!Number.isFinite(nextGoal)) return;
+    store.dailyKcalGoal = nextGoal;
+    saveStore(store);
+    renderDiaryView();
+    showToast(`每日热量目标已设为 ${nextGoal} kcal`);
+  });
+
+  document.getElementById('diaryNotesBox')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-open-noted-recipe]');
+    if (!btn) return;
+    const found = getAllRecipes().find((x) => x.id === btn.dataset.openNotedRecipe);
+    if (found) selectRecipeIntoStudio(found);
+  });
+
   document.getElementById('favoritesList').addEventListener('click', (e) => {
     const openBtn = e.target.closest('[data-open-fav]');
     if (openBtn) {
